@@ -12,6 +12,7 @@ O mesmo `index.html` roda em dois lugares:
 - **Ficha:** medidas, tamanhos, gostos e análise de estilo com a estação da coloração pessoal (uma das 12) e a paleta.
 - **Peças:** foto com fundo recortado no próprio navegador (canvas, sem biblioteca; liga e desliga na folha), preço opcional, contador de usos e ordenação por uso. Na lista de desejos, o bloco "Valeria ter" junta o que faltou nas sugestões e nas malas.
 - **Looks:** Hoje (look do dia pelo clima e pela ocasião), Sugerir, Mala (mala enxuta com checklist salvo), Diário (últimos 30 dias, custo por uso) e Salvos ("Usei hoje" em looks e peças).
+- **Looks com peças de loja (só no site, com catálogo ligado):** em Sugerir, "Completar com lojas" ou "Look inteiro de loja" (`/api/catalogo/looks`); em "Valeria ter", "Ver opções no catálogo" (`/api/catalogo/buscar`). Salvar o look guarda os produtos na lista de desejos com link de afiliado.
 - **Avaliar:** print ou link; no garimpo e no produto avaliado mostra o look que a peça nova fecha com as suas e salva o look com ela. Campo "O que você procura?" direciona o garimpo.
 - **Estilista:** conversa com a IA sobre o que você tem no armário. A conversa não é salva.
 
