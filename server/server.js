@@ -431,6 +431,48 @@ function produtosHeuristica(html, base) {
   }
   return out;
 }
+// Seções da loja (menu) a partir dos links internos, para páginas gerais como a home
+const SECAO_FORA = /\/(pages|blogs|policies)\/|(^|\/)(account|cart|checkout|login|search|wishlist|institucional|ajuda|atendimento|trocas|contato|sobre|politica|termos|blog|faq)($|[/._-])/i;
+const SECAO_PRODUTO = /\/(products?|produtos?)\/|\/p(\/|$)/i;
+const SECAO_CAMINHO = /\/(categoria|categorias|category|c|departamento|colecao|colecoes|shop)\/[^/]/i;
+const SECAO_VOCAB = new RegExp('(^|[^a-z0-9])(' + ['roupa', 'camiseta', 'camisa', 'polo', 'calca', 'bermuda', 'short', 'saia', 'vestido', 'macacao', 'jaqueta', 'casaco', 'blazer',
+  'moletom', 'malha', 'tricot', 'sueter', 'calcado', 'sapato', 'tenis', 'sandalia', 'bota', 'acessorio', 'bolsa', 'cinto', 'masculin', 'feminin', 'homem', 'mulher',
+  'alfaiataria', 'jeans', 'praia', 'fitness', 'esportivo', 'novidade', 'lancamento', 'sale', 'outlet', 'promoc', 'verao', 'inverno', 'colecao', 'kit', 'best seller', 'mais vendido'].join('|') + ')');
+const semWww = h => String(h || '').toLowerCase().replace(/^www\./, '');
+function extrairSecoes(html, base) {
+  let b;
+  try { b = new URL(base); } catch { return []; }
+  const re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  const vistos = new Set(), secoes = [], todas = [];
+  let m, n = 0;
+  while ((m = re.exec(html)) && n++ < 5000) {
+    const at = atributos('<a' + m[1] + '>');
+    const href = (at.href || '').trim();
+    if (!href || href.startsWith('#') || /^(mailto|tel|javascript|data|blob):/i.test(href)) continue;
+    const nome = limpar(m[2], 200) || limpar(at['aria-label'] || at.title || '', 200);
+    if (nome.length < 2 || nome.length > 32) continue;
+    const abs = absoluta(href, base);
+    if (!abs) continue;
+    let u;
+    try { u = new URL(limparUrl(abs)); } catch { continue; }
+    if (semWww(u.hostname) !== semWww(b.hostname) || u.port !== b.port) continue;
+    let caminho = u.pathname;
+    try { caminho = decodeURIComponent(caminho); } catch {}
+    caminho = semAcento(caminho).replace(/\/+$/, '');
+    if (!caminho) continue; // a própria home
+    if (SECAO_FORA.test(caminho) || SECAO_PRODUTO.test(caminho)) continue;
+    const ultimo = caminho.slice(caminho.lastIndexOf('/') + 1).replace(/[-_+.]+/g, ' ');
+    const colecao = caminho.match(/\/collections\/([^/]+)/);
+    const ehSecao = (colecao && colecao[1] !== 'all') || SECAO_CAMINHO.test(caminho) || SECAO_VOCAB.test(semAcento(nome)) || SECAO_VOCAB.test(ultimo);
+    const ehTodas = !!colecao && colecao[1] === 'all';
+    if (!ehSecao && !ehTodas) continue;
+    const chave = caminho + u.search;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    (ehSecao ? secoes : todas).push({ nome, url: u.href });
+  }
+  return (secoes.length ? secoes : todas).slice(0, 30);
+}
 function dedup(lista, chave) {
   const vistos = new Set(), out = [];
   for (const x of lista) { const k = chave(x); if (!k || vistos.has(k)) continue; vistos.add(k); out.push(x); }
@@ -503,8 +545,15 @@ function extrair(html, urlFinal) {
   else if (produtos.length >= 6) tipo = 'lista';
   else if (preco && imagens.length) tipo = 'produto';
   if (tipo === 'produto') produtos = [];
-
-  return { urlFinal, tipo, titulo, descricao, preco, marca, imagens, produtos, texto };
+  // Página geral (home): poucos produtos e não é produto; o menu vira a lista de seções
+  let secoes = [];
+  if (tipo !== 'produto' && !produtosLd.length && !ogType.includes('product') && produtos.length < 6) {
+    secoes = extrairSecoes(html, urlFinal);
+    if (secoes.length >= 3) tipo = 'secoes';
+  }
+  const dados = { urlFinal, tipo, titulo, descricao, preco, marca, imagens, produtos, texto };
+  if (tipo === 'secoes') dados.secoes = secoes;
+  return dados;
 }
 function pareceDesafio(html, titulo, texto) {
   if (/cf-challenge|challenge-platform|cf_chl_|__cf_chl/i.test(html)) return true;
@@ -774,6 +823,7 @@ async function rotaPagina(req, res, ip) {
   const dados = extrair(html, urlFinal);
   if (pareceDesafio(html, dados.titulo, dados.texto)) throw new ErroApi(502, 'bloqueado');
   const textoUtil = dados.texto.length >= 200;
+  if (dados.tipo === 'secoes') { dados.fonte = 'html'; return enviarJson(req, res, 200, dados); }
   if (!dados.titulo && !dados.produtos.length && !textoUtil) throw new ErroApi(422, 'sem_conteudo');
   if (dados.tipo === 'desconhecido' && !textoUtil && !dados.imagens.length && !dados.produtos.length) throw new ErroApi(422, 'sem_conteudo');
   dados.fonte = 'html';

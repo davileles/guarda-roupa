@@ -232,6 +232,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
   font-size:15px;font-weight:500;cursor:pointer;
 }
 .chip[aria-pressed="true"]{background:var(--tinta);border-color:var(--tinta);color:var(--papel)}
+.chip-casa{border-color:var(--tinta);box-shadow:inset 0 -3px 0 var(--fita);font-weight:600}
+.secoes-loja .chip{max-width:100%;overflow-wrap:anywhere;text-align:left}
 .linha-add{display:flex;gap:8px;margin-top:12px}
 .linha-add input{flex:1;min-width:0}
 
@@ -554,6 +556,7 @@ const FONTES = [['meu', 'Com o que eu tenho'], ['completar', 'Completar com loja
 const MSG_PAGINA = {
   bloqueado: 'Essa loja não deixou abrir a página. Envie o print do produto.',
   sem_conteudo: 'Não deu para ler os produtos dessa página. Abra o produto e envie o link dele, ou envie o print.',
+  sem_secoes: 'Não achei as seções dessa loja. Abra a seção que você quer no site e cole o link dela.',
   tempo: 'A loja demorou demais para responder. Tente de novo.',
   url_invalida: 'Esse link não parece válido. Confira e cole de novo.',
   limite: 'Limite de uso atingido. Tente de novo mais tarde.',
@@ -663,7 +666,7 @@ const S = {
   chat: { msgs: [], rascunho: '' },
   recortes: new Map(), filaRecorte: [], recortando: false,
   focar: '',
-  av: { desc: '', file: null, url: '', resultado: null, guardado: false, link: '', foco: '', pagina: null, garimpo: null, guardando: false },
+  av: { desc: '', file: null, url: '', resultado: null, guardado: false, link: '', foco: '', pagina: null, garimpo: null, secoes: null, guardando: false },
   notaInicio: ''
 };
 const refs = {};
@@ -1500,6 +1503,7 @@ async function emEtapas(chave, fn) {
 function msgPagina(e) {
   if (e.code === 'servidor_fora') return MSG_SERVIDOR_FORA;
   if (e.code === 'rate_limited' || e.erro === 'limite') return MSG_PAGINA.limite;
+  if (e.erro === 'sem_conteudo' && e.home) return MSG_PAGINA.sem_secoes;
   return MSG_PAGINA[e.erro] || MSG_PAGINA.outro;
 }
 function tratarErroIA(chave, e) {
@@ -3175,6 +3179,7 @@ function telaAvaliar() {
       h('div', { class: 'acoes' },
         h('button', { type: 'submit', class: 'btn btn-pri', id: 'av-link-analisar', disabled: !!S.busy }, 'Analisar link')),
       ...painelIA('link')));
+    if (A.secoes) out.push(blocoSecoes(A.secoes));
   }
   const form = h('form', { id: 'av-form', class: 'bloco', novalidate: true, onsubmit: act(e => { e.preventDefault(); return avaliar(); }) });
   if (ia.aceitaLinks) form.append(h('h2', { class: 'ou', id: 'av-print-titulo' }, 'Ou envie o print do produto'));
@@ -3325,7 +3330,8 @@ function normPagina(d) {
   if (!d || typeof d !== 'object') return null;
   return {
     urlFinal: urlOk(d.urlFinal),
-    tipo: ['produto', 'lista', 'desconhecido'].includes(d.tipo) ? d.tipo : 'desconhecido',
+    tipo: ['produto', 'lista', 'secoes', 'desconhecido'].includes(d.tipo) ? d.tipo : 'desconhecido',
+    secoes: arr(d.secoes).map(normSecao).filter(Boolean).slice(0, 30),
     titulo: str(d.titulo, 300), descricao: str(d.descricao, 1500), preco: str(d.preco, 40), marca: str(d.marca, 120),
     imagens: arr(d.imagens).map(x => urlOk(x)).filter(Boolean).slice(0, 6),
     produtos: arr(d.produtos).map(normProdutoLoja).filter(p => p.url && (p.nome || p.imagem)).slice(0, d.fonte === 'shopify' ? 150 : 48),
@@ -3337,25 +3343,109 @@ function normPagina(d) {
     tamanhos: arr(d.tamanhos).map(t => str(t, 20)).filter(Boolean).slice(0, 20)
   };
 }
-async function analisarLink(alvo, forcarProduto) {
+async function analisarLink(alvo, forcarProduto, viaSecao) {
   const A = S.av;
   if (S.busy) return;
   const url = normalizarLink(alvo != null ? alvo : A.link);
   if (!url) { S.erros.link = MSG_PAGINA.url_invalida; render(); return; }
   if (alvo == null) A.link = url;
   if (ia.semChave) { S.erros.link = MSG_SEM_CHAVE; render(); return; }
-  await emEtapas('link', async (signal, etapa) => {
-    etapa('Abrindo a página…');
-    let bruto;
-    try { bruto = await apiPost('/api/pagina', { url }, { signal, ms: 45000 }); }
-    catch (e) { throw Object.assign({}, e, { pagina: true }); }
-    const p = normPagina(bruto);
-    if (!p) throw { pagina: true, erro: 'falha' };
-    const util = p.titulo && (p.imagens.length || p.texto.length >= 200);
-    if (p.tipo === 'lista' && p.produtos.length && !forcarProduto) return garimpar(p, url, signal, etapa);
-    if (p.tipo === 'produto' || util || (forcarProduto && p.titulo)) return avaliarPagina(p, url, signal, etapa, !!forcarProduto);
-    throw { pagina: true, erro: 'sem_conteudo' };
-  });
+  const novo = alvo == null && !viaSecao;
+  if (novo) A.secoes = null;
+  await emEtapas('link', (signal, etapa) => abrirLink(url, signal, etapa, !!forcarProduto, novo));
+}
+const ehHome = url => { try { const p = new URL(url).pathname; return p === '/' || p === ''; } catch (e) { return false; } };
+async function abrirLink(url, signal, etapa, forcarProduto, podeEscolher) {
+  etapa('Abrindo a página…');
+  let bruto;
+  try { bruto = await apiPost('/api/pagina', { url }, { signal, ms: 45000 }); }
+  catch (e) { throw Object.assign({}, e, { pagina: true, home: ehHome(url) }); }
+  const p = normPagina(bruto);
+  if (!p) throw { pagina: true, erro: 'falha' };
+  if (p.tipo === 'secoes' && p.secoes.length && !forcarProduto) return mostrarSecoes(p, url, signal, etapa, podeEscolher);
+  const util = p.titulo && (p.imagens.length || p.texto.length >= 200);
+  if (p.tipo === 'lista' && p.produtos.length && !forcarProduto) return garimpar(p, url, signal, etapa);
+  if (p.tipo === 'produto' || util || (forcarProduto && p.titulo)) return avaliarPagina(p, url, signal, etapa, forcarProduto);
+  throw { pagina: true, erro: 'sem_conteudo', home: ehHome(url) };
+}
+
+/* ---------- Avaliar: seções de uma página geral da loja ---------- */
+function normSecao(x) {
+  if (!x || typeof x !== 'object') return null;
+  const nome = str(x.nome, 40), url = urlOk(x.url);
+  return nome && url ? { nome, url } : null;
+}
+const VAZIAS_SECAO = new Set(['de', 'da', 'do', 'das', 'dos', 'para', 'pra', 'com', 'sem', 'uma', 'uns', 'umas', 'que', 'mais', 'algo', 'algum', 'alguma', 'bem', 'muito', 'meu', 'minha', 'tipo', 'and', 'the', 'for']);
+const termosBusca = txt => semAcentoTxt(txt).split(/[^a-z0-9]+/).filter(t => t.length >= 3 && !VAZIAS_SECAO.has(t));
+// Formas de uma palavra, tolerando plural simples (camisetas/camiseta, polos/polo, blazeres/blazer)
+function formasPalavra(t) {
+  const v = [t];
+  if (t.length > 3 && t.endsWith('s')) v.push(t.slice(0, -1));
+  if (t.length > 4 && t.endsWith('es')) v.push(t.slice(0, -2));
+  return v;
+}
+function secaoCasa(nome, foco) {
+  const f = new Set(termosBusca(foco).flatMap(formasPalavra));
+  return f.size > 0 && termosBusca(nome).some(t => formasPalavra(t).some(x => f.has(x)));
+}
+// Seções que casam com o foco primeiro (ordem estável)
+function secoesOrdenadas(lista, foco) {
+  const f = str(foco, 120);
+  const marcadas = lista.map(s => ({ s, casa: !!f && secaoCasa(s.nome, f) }));
+  return [...marcadas.filter(x => x.casa), ...marcadas.filter(x => !x.casa)];
+}
+async function mostrarSecoes(p, url, signal, etapa, podeEscolher) {
+  const A = S.av;
+  A.pagina = null; A.resultado = null; A.guardado = false; A.garimpo = null;
+  A.secoes = { url: p.urlFinal || url, lista: p.secoes, escolhida: '' };
+  const foco = str(A.foco, 120);
+  if (podeEscolher && foco) {
+    const casam = p.secoes.filter(s => secaoCasa(s.nome, foco));
+    if (casam.length === 1) {
+      A.secoes.escolhida = casam[0].url;
+      A.link = casam[0].url;
+      render();
+      return abrirLink(casam[0].url, signal, etapa, false, false);
+    }
+  }
+  render();
+  const el = document.getElementById('sc-titulo'); if (el) el.scrollIntoView({ block: 'start' });
+}
+async function escolherSecao(url) {
+  const A = S.av;
+  const sc = A.secoes;
+  if (S.busy || !sc || !sc.lista.some(s => s.url === url)) return;
+  sc.escolhida = url;
+  A.link = url;
+  A.garimpo = null; A.pagina = null; A.resultado = null;
+  return analisarLink(null, false, true);
+}
+function voltarSecoes() {
+  const A = S.av;
+  if (S.busy || !A.secoes) return;
+  A.secoes.escolhida = '';
+  if (A.secoes.url) A.link = A.secoes.url;
+  A.garimpo = null; A.pagina = null; A.resultado = null; A.guardado = false;
+  delete S.erros.link;
+  render();
+  const el = document.getElementById('sc-titulo'); if (el) el.focus({ preventScroll: true });
+}
+function blocoSecoes(sc) {
+  const escolhida = sc.escolhida ? sc.lista.find(s => s.url === sc.escolhida) : null;
+  const sec = h('section', { class: 'bloco secoes-loja', 'aria-labelledby': 'sc-titulo' },
+    h('h2', { class: 'secao', id: 'sc-titulo', tabindex: '-1' }, 'Seções da loja'));
+  if (escolhida) {
+    sec.append(h('p', { id: 'sc-procurei' }, 'Procurei em: ' + escolhida.nome + '.'),
+      h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'btn', id: 'sc-outra', disabled: !!S.busy, onclick: act(voltarSecoes) }, 'Escolher outra seção')));
+    return sec;
+  }
+  const itens = secoesOrdenadas(sc.lista, S.av.foco);
+  sec.append(h('p', { id: 'sc-msg' }, 'Esta é uma página geral da loja. Escolha uma seção para garimpar.'));
+  if (itens.some(x => x.casa)) sec.append(h('p', { class: 'ajuda', id: 'sc-dica' }, 'As seções marcadas combinam com o que você procura.'));
+  sec.append(h('div', { class: 'chips', role: 'group', 'aria-labelledby': 'sc-titulo' }, itens.map((x, i) => h('button', {
+    type: 'button', class: 'chip' + (x.casa ? ' chip-casa' : ''), id: 'sc-' + i, disabled: !!S.busy, onclick: act(() => escolherSecao(x.s.url))
+  }, x.s.nome, x.casa ? h('span', { class: 'sr' }, ' (combina com o que você procura)') : null))));
+  return sec;
 }
 async function avaliarPagina(p, url, signal, etapa, manterGarimpo) {
   const A = S.av;
@@ -3728,10 +3818,18 @@ function snapshot() {
     chat: { msgs: S.chat.msgs.slice(-40), rascunho: S.chat.rascunho },
     av: {
       desc: S.av.desc, resultado: S.av.resultado, link: S.av.link, foco: S.av.foco, pagina: S.av.pagina,
+      secoes: snapSecoes(S.av.secoes),
       garimpo: S.av.garimpo ? { url: S.av.garimpo.url, total: S.av.garimpo.total, fonte: S.av.garimpo.fonte, totalNaLoja: S.av.garimpo.totalNaLoja, resumo: S.av.garimpo.resumo, escolhas: S.av.garimpo.escolhas, guardados: S.av.garimpo.guardados, pronto: S.av.garimpo.pronto } : null
     },
     abertos: [...S.abertos]
   };
+}
+// Seções no snapshot: só nome e URL https
+function snapSecoes(sc) {
+  if (!sc || typeof sc !== 'object') return null;
+  const lista = arr(sc.lista).map(x => x && typeof x === 'object' && ehHttps(x.url) && x.url.length <= 2000 && str(x.nome, 40) ? { nome: str(x.nome, 40), url: x.url.trim() } : null).filter(Boolean).slice(0, 30);
+  if (!lista.length) return null;
+  return { url: ehHttps(sc.url) && sc.url.length <= 2000 ? sc.url.trim() : '', lista, escolhida: lista.some(x => x.url === sc.escolhida) ? sc.escolhida : '' };
 }
 function restaurar(d) {
   if (!d || typeof d !== 'object') return;
@@ -3814,6 +3912,7 @@ function restaurar(d) {
     }
     S.av.link = str(d.av.link, 2000);
     S.av.foco = str(d.av.foco, 120);
+    S.av.secoes = snapSecoes(d.av.secoes);
     const pg = d.av.pagina;
     if (pg && typeof pg === 'object') {
       S.av.pagina = { url: urlOk(pg.url), titulo: str(pg.titulo, 300), preco: str(pg.preco, 40), marca: str(pg.marca, 120), imagem: urlOk(pg.imagem), cor: str(pg.cor, 60), cores: arr(pg.cores).map(c => str(c, 60)).filter(Boolean).slice(0, 30), tamanhos: arr(pg.tamanhos).map(t => str(t, 20)).filter(Boolean).slice(0, 20) };
