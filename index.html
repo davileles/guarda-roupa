@@ -1,0 +1,2371 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Guarda-roupa virtual</title>
+<meta name="claude:search" content="Guarda-roupa virtual para montar sua ficha de estilo, catalogar suas roupas e combinar looks. Você registra medidas, tamanhos e gostos, recebe uma paleta de cores e dicas de caimento, cadastra peças com foto e pede sugestões de looks por ocasião. Também avalia se vale a pena comprar uma peça a partir do print do produto ou do link da loja, e garimpa uma página de loja inteira apontando os produtos que mais combinam com o seu perfil. Visual claro de ateliê, com fita métrica, amostras de tecido e etiquetas.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<style>
+:root{
+  --papel:#F3F2EE;
+  --cartao:#FBFBF9;
+  --tinta:#1B1F2A;
+  --tinta-2:#5C6170;
+  --linha:#D9D8D2;
+  --fita:#E9B824;
+  --sobre-fita:#1B1F2A;
+  --ok:#2F7D5B;
+  --alerta:#B7791F;
+  --nao:#B4443A;
+  --veu:rgba(27,31,42,.45);
+  --f-display:"Big Shoulders Display","Arial Narrow","Roboto Condensed","Helvetica Neue",Arial,sans-serif;
+  --f-corpo:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --raio:5px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --papel:#14161C;
+    --cartao:#1C1F27;
+    --tinta:#ECEBE6;
+    --tinta-2:#A2A6B3;
+    --linha:#2E323D;
+    --fita:#F0C540;
+    --sobre-fita:#1B1F2A;
+    --ok:#5FBF92;
+    --alerta:#E3AA4E;
+    --nao:#EB8076;
+    --veu:rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --papel:#14161C;
+  --cartao:#1C1F27;
+  --tinta:#ECEBE6;
+  --tinta-2:#A2A6B3;
+  --linha:#2E323D;
+  --fita:#F0C540;
+  --sobre-fita:#1B1F2A;
+  --ok:#5FBF92;
+  --alerta:#E3AA4E;
+  --nao:#EB8076;
+  --veu:rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+html{background:var(--papel)}
+body{
+  background:var(--papel);color:var(--tinta);
+  font-family:var(--f-corpo);font-size:16px;line-height:1.5;
+  overflow-x:hidden;-webkit-text-size-adjust:100%;
+}
+img{max-width:100%;display:block}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--tinta)}
+:focus{outline:none}
+:focus-visible{outline:3px solid var(--tinta);outline-offset:2px;border-radius:3px}
+.sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.hex,input[type="text"][inputmode="decimal"],input[inputmode="numeric"]{font-variant-numeric:tabular-nums}
+
+/* Cabeçalho */
+claude-header{
+  display:flex;align-items:center;gap:12px;
+  position:sticky;top:0;z-index:30;
+  min-height:56px;padding:8px 16px;
+  background:var(--papel);color:var(--tinta);
+  border-bottom:1px solid var(--linha);
+}
+.marca{
+  font-family:var(--f-display);font-weight:800;font-size:22px;line-height:1;
+  text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;flex-shrink:0;
+}
+.selo{
+  display:inline-flex;align-items:center;gap:8px;min-width:0;min-height:44px;
+  margin-right:auto;padding:0 10px;
+  background:transparent;border:1px solid var(--linha);border-radius:999px;
+  color:var(--tinta-2);font-size:13px;font-weight:500;cursor:pointer;
+}
+.selo-texto{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selo-ponto{width:10px;height:10px;flex-shrink:0;border-radius:50%;border:2px solid var(--tinta-2)}
+.selo.modo-nuvem .selo-ponto{background:var(--ok);border-color:var(--ok)}
+.selo.modo-navegador .selo-ponto{border-color:var(--alerta);background:var(--alerta);border-radius:1px;transform:rotate(45deg) scale(.85)}
+.selo.modo-memoria .selo-ponto{border-color:var(--nao);border-radius:2px}
+@media (max-width:479px){.marca{font-size:17px;letter-spacing:.02em}claude-header{gap:8px}.selo{font-size:12px;padding:0 8px;gap:6px}}
+.selo-info{
+  margin:0;padding:10px 16px;background:var(--cartao);color:var(--tinta);
+  border-bottom:1px solid var(--linha);font-size:14px;
+}
+
+/* Conteúdo */
+main{
+  display:block;max-width:880px;margin:0 auto;
+  padding:16px 16px 104px;
+}
+.carregando{color:var(--tinta-2);padding:48px 0}
+.tela.entra{animation:entra .18s ease-out}
+@keyframes entra{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+h1.titulo{
+  font-family:var(--f-display);font-weight:800;font-size:34px;line-height:1.05;
+  text-transform:uppercase;letter-spacing:.03em;margin:8px 0 16px;
+}
+h2.secao{
+  font-family:var(--f-display);font-weight:700;font-size:22px;line-height:1.1;
+  text-transform:uppercase;letter-spacing:.04em;margin:0 0 10px;
+}
+h3.sub{
+  font-family:var(--f-display);font-weight:700;font-size:18px;line-height:1.15;
+  text-transform:uppercase;letter-spacing:.05em;margin:22px 0 10px;
+}
+p{margin:0 0 10px}
+.ajuda{color:var(--tinta-2);font-size:14px;margin:4px 0 0}
+.topo-linha{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.topo-linha h1.titulo{margin-bottom:12px}
+.bloco{
+  background:var(--cartao);border:1px solid var(--linha);border-radius:var(--raio);
+  padding:16px;margin:0 0 16px;
+}
+
+/* Botões */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;padding:0 16px;
+  background:var(--cartao);color:var(--tinta);
+  border:1px solid var(--linha);border-radius:var(--raio);
+  font-weight:600;font-size:15px;text-decoration:none;cursor:pointer;
+}
+.btn:hover{border-color:var(--tinta-2)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn-pri{background:var(--fita);border-color:var(--fita);color:var(--sobre-fita)}
+.btn-pri:hover{border-color:var(--sobre-fita)}
+.btn-perigo{color:var(--nao);border-color:var(--nao)}
+.btn-perigo-cheio{background:var(--nao);border-color:var(--nao);color:var(--cartao)}
+.btn-texto{background:transparent;border-color:transparent;padding:0 8px;text-decoration:underline;text-underline-offset:3px}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+
+/* Avisos */
+.aviso{
+  display:flex;gap:12px;align-items:flex-start;justify-content:space-between;
+  background:var(--cartao);border:1px solid var(--linha);border-left:4px solid var(--tinta-2);
+  border-radius:var(--raio);padding:10px 12px;margin:0 0 16px;font-size:14px;
+}
+.aviso p{margin:0}
+.aviso .btn{min-height:44px;flex-shrink:0}
+.aviso-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.erro{color:var(--nao);font-weight:500;font-size:14px;margin:10px 0 0}
+.fixo{font-size:14px;color:var(--tinta-2);border-left:3px solid var(--fita);padding-left:10px;margin:0 0 16px}
+.analisando{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin-top:12px;padding:10px 12px;border:1px dashed var(--tinta-2);border-radius:var(--raio);
+  font-size:14px;
+}
+.analisando strong{font-weight:600}
+
+/* Medidor fita métrica */
+.medidor{margin:0 0 20px}
+.medidor-titulo{
+  font-family:var(--f-display);font-weight:800;font-size:26px;text-transform:uppercase;
+  letter-spacing:.03em;margin:0 0 8px;line-height:1.1;
+}
+.medidor-titulo .num{font-variant-numeric:tabular-nums}
+.fita{
+  position:relative;height:46px;overflow:hidden;
+  background:var(--cartao);border:1px solid var(--linha);border-radius:4px;
+}
+.fita-cheia{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--fita);transition:width .7s ease-out}
+.tique{position:absolute;top:0;width:1px;height:9px;background:var(--tinta);opacity:.7}
+.tique.maior{height:17px;opacity:1}
+.tique-n{
+  position:absolute;top:19px;transform:translateX(-50%);
+  font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--tinta);
+}
+.fita-dica{margin:8px 0 0;color:var(--tinta-2);font-size:15px}
+
+/* Dobras (details) */
+.dobra{background:var(--cartao);border:1px solid var(--linha);border-radius:var(--raio);margin:0 0 8px}
+.dobra>summary{
+  list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:52px;padding:8px 16px;cursor:pointer;
+  font-family:var(--f-display);font-weight:700;font-size:19px;text-transform:uppercase;letter-spacing:.05em;
+}
+.dobra>summary::-webkit-details-marker{display:none}
+.dobra>summary::after{
+  content:"";width:9px;height:9px;flex-shrink:0;margin-right:4px;
+  border-right:2px solid var(--tinta);border-bottom:2px solid var(--tinta);
+  transform:rotate(45deg);transition:transform .15s;
+}
+.dobra[open]>summary::after{transform:rotate(-135deg)}
+.dobra-corpo{padding:4px 16px 16px;border-top:1px solid var(--linha)}
+
+/* Campos */
+.campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 12px;margin-top:12px}
+.campo{min-width:0}
+.campo.cheio{grid-column:1/-1}
+.campo label,.rotulo{display:block;font-size:14px;font-weight:600;color:var(--tinta);margin:0 0 4px}
+input[type="text"],input[type="url"],input[type="number"],select,textarea{
+  width:100%;min-height:44px;padding:10px 12px;
+  background:var(--papel);color:var(--tinta);
+  border:1px solid var(--linha);border-radius:4px;font-size:16px;
+}
+textarea{resize:vertical;min-height:88px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--tinta);outline-offset:1px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.check input{width:22px;height:22px;accent-color:var(--tinta);margin:0}
+.rodape-form{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 24px}
+.sujo{color:var(--alerta);font-size:14px;font-weight:500}
+
+/* Chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{
+  min-height:44px;padding:0 14px;border-radius:999px;
+  background:var(--papel);border:1px solid var(--linha);color:var(--tinta);
+  font-size:15px;font-weight:500;cursor:pointer;
+}
+.chip[aria-pressed="true"]{background:var(--tinta);border-color:var(--tinta);color:var(--papel)}
+.linha-add{display:flex;gap:8px;margin-top:12px}
+.linha-add input{flex:1;min-width:0}
+
+/* Zona de envio */
+.zona{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  padding:16px;border:1.5px dashed var(--tinta-2);border-radius:var(--raio);
+  background:var(--papel);cursor:pointer;margin-top:12px;
+}
+.zona strong{font-weight:600}
+.zona span{color:var(--tinta-2);font-size:14px}
+.zona:focus-within{outline:3px solid var(--tinta);outline-offset:2px}
+.zona.sobre{border-color:var(--tinta);border-style:solid}
+.miniaturas{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.mini{position:relative;width:88px}
+.mini img{width:88px;height:88px;object-fit:cover;border-radius:4px;border:1px solid var(--linha)}
+.mini .btn{width:100%;min-height:44px;margin-top:4px;font-size:13px;padding:0 6px}
+.privado{font-size:14px;font-weight:500;margin:8px 0 0}
+
+/* Análise */
+.analise-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.conf{display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border:1px solid var(--linha);border-radius:999px;font-size:13px;font-weight:600}
+.barras{display:inline-flex;align-items:flex-end;gap:2px;height:14px}
+.barras i{display:block;width:4px;background:transparent;border:1px solid var(--tinta-2)}
+.barras i:nth-child(1){height:6px}.barras i:nth-child(2){height:10px}.barras i:nth-child(3){height:14px}
+.barras i.on{background:var(--tinta);border-color:var(--tinta)}
+.data{font-size:13px;color:var(--tinta-2)}
+.amostras{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:14px 12px}
+.amostras.pequenas{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.amostra{margin:0;min-width:0}
+.tecido{
+  height:74px;border-radius:0 0 3px 3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);
+  clip-path:polygon(0 7px,5% 0,10% 7px,15% 0,20% 7px,25% 0,30% 7px,35% 0,40% 7px,45% 0,50% 7px,55% 0,60% 7px,65% 0,70% 7px,75% 0,80% 7px,85% 0,90% 7px,95% 0,100% 7px,100% 100%,0 100%);
+}
+.amostras.pequenas .tecido{height:48px}
+.amostra figcaption{padding-top:6px;font-size:13px;line-height:1.35}
+.amostra strong{display:block;font-weight:600;font-size:14px}
+.amostra .uso,.amostra .motivo{display:block;color:var(--tinta-2)}
+.amostra .hex{display:block;color:var(--tinta-2);font-size:12px;letter-spacing:.02em}
+.lista-caimento{margin:0;padding:0;list-style:none;border-top:1px solid var(--linha)}
+.lista-caimento li{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--linha);font-size:15px}
+.lista-caimento b{font-weight:600}
+.lista{margin:0;padding-left:20px}
+.lista li{margin:4px 0}
+
+/* Filtros */
+.filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+.segmento{display:inline-flex;border:1px solid var(--linha);border-radius:var(--raio);overflow:hidden}
+.segmento button{min-height:44px;padding:0 14px;border:0;background:var(--cartao);font-weight:600;font-size:14px;cursor:pointer}
+.segmento button+button{border-left:1px solid var(--linha)}
+.segmento button[aria-pressed="true"]{background:var(--tinta);color:var(--papel)}
+.filtros select{width:auto;flex:1;min-width:160px;max-width:280px}
+
+/* Cartões de peça (etiquetas) */
+.grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:640px){.grade{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:840px){.grade{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.etiqueta{
+  position:relative;display:flex;flex-direction:column;text-align:left;padding:0;min-width:0;
+  background:var(--cartao);border:1px solid var(--linha);border-radius:6px;overflow:hidden;cursor:pointer;
+}
+.etiqueta:hover{border-color:var(--tinta-2)}
+.etiqueta::before{
+  content:"";position:absolute;top:9px;left:9px;z-index:2;width:11px;height:11px;border-radius:50%;
+  background:var(--papel);border:1px solid var(--linha);
+}
+.foto-peca{position:relative;aspect-ratio:1/1;background:var(--linha);overflow:hidden}
+.foto-peca img{width:100%;height:100%;object-fit:cover}
+.foto-peca.sem-foto{display:flex;align-items:flex-end}
+.foto-peca.sem-foto span{display:block;width:100%;padding:6px 8px;background:var(--cartao);font-size:12px;color:var(--tinta-2);border-top:1px solid var(--linha)}
+.etiqueta-info{padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.etiqueta-nome{font-weight:600;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.etiqueta-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:var(--tinta-2)}
+.bolinhas{display:flex;gap:4px}
+.bolinha{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.marca-desejo{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;border:1px solid var(--tinta-2);border-radius:3px;padding:0 5px}
+.vazio{padding:24px 16px;border:1.5px dashed var(--linha);border-radius:var(--raio);background:var(--cartao)}
+
+/* Colagem de look */
+.look{background:var(--cartao);border:1px solid var(--linha);border-radius:var(--raio);padding:12px;margin:0 0 12px}
+.colagem{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:10px}
+.colagem.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.colagem.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ladrilho{position:relative;aspect-ratio:1/1;border-radius:3px;overflow:hidden;background:var(--linha)}
+.ladrilho img{width:100%;height:100%;object-fit:cover}
+.ladrilho.sem-foto{display:flex;align-items:flex-end}
+.ladrilho.sem-foto span{display:block;width:100%;padding:3px 6px;background:var(--cartao);font-size:11px;line-height:1.3;color:var(--tinta);border-top:1px solid var(--linha);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.look-titulo{font-weight:600;font-size:16px;margin:0 0 2px}
+.look-meta{font-size:13px;color:var(--tinta-2);margin:0 0 6px}
+.look p.porque{font-size:15px;margin:0}
+.colunas-looks{display:grid;grid-template-columns:minmax(0,1fr);gap:0 12px}
+@media (min-width:640px){.colunas-looks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.seletor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+@media (min-width:640px){.seletor{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.opcao-peca{
+  display:flex;flex-direction:column;padding:0;text-align:left;min-width:0;
+  background:var(--cartao);border:1px solid var(--linha);border-radius:4px;overflow:hidden;cursor:pointer;
+}
+.opcao-peca span.nome{font-size:12px;padding:4px 6px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opcao-peca[aria-pressed="true"]{outline:3px solid var(--fita);outline-offset:-3px;border-color:var(--fita)}
+.opcao-peca[aria-pressed="true"] span.nome{font-weight:600}
+
+/* Avaliação */
+.preview-produto{display:flex;gap:12px;align-items:flex-start;margin-top:12px}
+.preview-produto img{width:120px;height:120px;object-fit:cover;border-radius:4px;border:1px solid var(--linha)}
+.veredito-linha{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+.veredito{
+  display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;
+  border:2px solid currentColor;border-radius:var(--raio);
+  font-family:var(--f-display);font-weight:800;font-size:22px;text-transform:uppercase;letter-spacing:.05em;
+}
+.veredito::before{content:"";width:16px;height:16px;background:currentColor;flex-shrink:0}
+.veredito.v-comprar{color:var(--ok)}
+.veredito.v-comprar::before{border-radius:50%}
+.veredito.v-pensar{color:var(--alerta)}
+.veredito.v-pensar::before{clip-path:polygon(50% 0,100% 100%,0 100%)}
+.veredito.v-deixar{color:var(--nao)}
+.veredito.v-deixar::before{clip-path:polygon(20% 0,50% 30%,80% 0,100% 20%,70% 50%,100% 80%,80% 100%,50% 70%,20% 100%,0 80%,30% 50%,0 20%)}
+.nota{font-family:var(--f-display);font-weight:800;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+.nota small{font-size:20px;color:var(--tinta-2)}
+.par{margin:8px 0}
+.par b{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--tinta-2);font-weight:600}
+.combina{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (min-width:640px){.combina{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.combina figure{margin:0;min-width:0}
+.combina figcaption{font-size:12px;line-height:1.3;margin-top:4px;overflow-wrap:anywhere}
+
+/* Produtos de loja (link e garimpo) */
+.loja{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start}
+.loja-foto{width:96px;height:96px;border-radius:4px;border:1px solid var(--linha);background:var(--linha);overflow:hidden}
+.loja-foto img{width:100%;height:100%;object-fit:cover}
+.loja-dados{min-width:0}
+.loja-nome{font-weight:600;font-size:15px;line-height:1.3;margin:0 0 4px;overflow-wrap:anywhere}
+.loja-meta{font-size:13px;color:var(--tinta-2);margin:0 0 4px;overflow-wrap:anywhere}
+.preco{font-family:var(--f-display);font-weight:700;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums;margin:0 0 4px}
+.nota-p{font-family:var(--f-display);font-weight:800;font-size:26px;line-height:1;font-variant-numeric:tabular-nums;margin:0}
+.nota-p small{font-size:15px;color:var(--tinta-2)}
+.achados{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}
+@media (min-width:640px){.achados{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.achado{position:relative;min-width:0;padding:12px;background:var(--cartao);border:1px solid var(--linha);border-radius:6px}
+.achado::before,.cartao-loja::before{
+  content:"";position:absolute;top:9px;left:9px;z-index:2;width:11px;height:11px;border-radius:50%;
+  background:var(--papel);border:1px solid var(--linha);
+}
+.cartao-loja{position:relative}
+.achado .combina{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:6px}
+.achado .acoes .btn{flex:1 1 auto}
+.ou{font-family:var(--f-display);font-weight:700;font-size:18px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px}
+
+/* Abas */
+.abas{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  background:var(--cartao);border-top:1px solid var(--linha);
+  padding:0 max(8px,env(safe-area-inset-left)) env(safe-area-inset-bottom) max(8px,env(safe-area-inset-right));
+}
+.aba{
+  position:relative;display:flex;align-items:center;justify-content:center;min-height:60px;
+  font-family:var(--f-display);font-weight:700;font-size:18px;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--tinta-2);text-decoration:none;
+}
+.aba::before{content:"";position:absolute;top:-1px;left:18%;right:18%;height:4px;background:transparent;border-radius:0 0 2px 2px}
+.aba.ativa{color:var(--tinta)}
+.aba.ativa::before{background:var(--fita)}
+.aba:focus-visible{outline-offset:-4px}
+@media (min-width:880px){.abas{left:50%;right:auto;width:880px;transform:translateX(-50%);border-left:1px solid var(--linha);border-right:1px solid var(--linha)}}
+
+/* Aviso flutuante */
+.toast{
+  position:fixed;left:16px;right:16px;bottom:76px;z-index:40;max-width:520px;margin:0 auto;
+  padding:12px 14px;border-radius:var(--raio);background:var(--tinta);color:var(--papel);
+  font-size:15px;font-weight:500;opacity:0;transform:translateY(6px);pointer-events:none;
+  transition:opacity .15s,transform .15s;
+}
+.toast:empty{display:none}
+.toast.vis{opacity:1;transform:none}
+
+/* Folha (diálogo) */
+dialog.folha{
+  width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);padding:0;
+  background:var(--cartao);color:var(--tinta);border:1px solid var(--linha);border-radius:6px;
+}
+dialog.folha::backdrop{background:var(--veu)}
+.folha-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--linha);position:sticky;top:0;background:var(--cartao);z-index:2}
+.folha-topo h2{margin:0}
+.folha-corpo{padding:12px 16px 16px}
+.folha-rodape{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-top:1px solid var(--linha);position:sticky;bottom:0;background:var(--cartao)}
+.folha-rodape .espaco{flex:1}
+.confirma{width:100%;margin:0 0 4px;font-weight:500}
+.foto-edicao{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.foto-edicao img{width:132px;height:132px;object-fit:cover;border-radius:4px;border:1px solid var(--linha)}
+.foto-edicao .acoes{margin-top:0;flex-direction:column;align-items:stretch}
+.cor-linha{display:flex;gap:8px;align-items:center;margin-top:8px}
+.cor-linha input[type="color"]{width:52px;height:44px;padding:2px;border:1px solid var(--linha);border-radius:4px;background:var(--papel);flex-shrink:0;cursor:pointer}
+.cor-linha input[type="text"]{flex:1;min-width:0}
+</style>
+</head>
+<body>
+<claude-header>
+  <span class="marca">Guarda-roupa virtual</span>
+  <button type="button" id="selo-modo" class="selo" aria-expanded="false" aria-controls="selo-info"><span class="selo-ponto" aria-hidden="true"></span><span class="selo-texto" id="selo-texto">Abrindo…</span></button>
+</claude-header>
+<p id="selo-info" class="selo-info" hidden></p>
+<main id="conteudo"><p class="carregando">Abrindo seu guarda-roupa…</p></main>
+<nav class="abas" aria-label="Seções do app">
+  <a href="#ficha" id="aba-ficha" class="aba">Ficha</a>
+  <a href="#pecas" id="aba-pecas" class="aba">Peças</a>
+  <a href="#looks" id="aba-looks" class="aba">Looks</a>
+  <a href="#avaliar" id="aba-avaliar" class="aba">Avaliar</a>
+</nav>
+<div id="aviso-vivo" class="toast" role="status" aria-live="polite"></div>
+<dialog id="folha" class="folha" aria-labelledby="folha-titulo"></dialog>
+
+<script>
+'use strict';
+const API_BASE = "https://guarda-roupa-api-production.up.railway.app"; // API_BASE
+const SITE_URL = 'https://davileles.github.io/guarda-roupa/';
+
+/* ---------- Constantes ---------- */
+const CATEGORIAS = ['Camisetas e polos','Camisas e blusas','Malhas e moletons','Jaquetas e casacos','Calças','Bermudas e saias','Vestidos e macacões','Calçados','Acessórios','Outros'];
+const OCASIOES = ['Trabalho','Igreja','Viagem','Eventos sociais','Jantar','Dia a dia','Academia','Praia'];
+const FORMALIDADES = [['casual','Casual'],['esporte_fino','Esporte fino'],['social','Social']];
+const ESTAMPAS = ['lisa','listrada','xadrez','estampada','outra'];
+const ESTACOES = ['calor','frio','meia-estação','qualquer'];
+const VESTIR = [['masculino','Roupas masculinas'],['feminino','Roupas femininas'],['sem_preferencia','Sem preferência']];
+const TAM_KEYS = ['camiseta','camisa','calca','sapato','outros'];
+const MED_KEYS = ['peito','cintura','quadril','ombro','braco','perna'];
+const CAR_KEYS = ['pele','subtom','cabelo','olhos','contraste','porte'];
+const SUBTONS = ['quente','frio','neutro','oliva'];
+const CONTRASTES = ['baixo','médio','alto'];
+const TABS = ['ficha','pecas','looks','avaliar'];
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const CINZA = '#9A9A9A';
+const MODO_TXT = {
+  nuvem: 'Salvo na sua conta',
+  navegador: 'Salvo só neste navegador',
+  memoria: 'Não foi possível salvar; os dados somem ao fechar'
+};
+const MODO_INFO = {
+  nuvem: 'Seus dados ficam guardados de forma privada na sua conta e aparecem em qualquer aparelho em que você entrar.',
+  navegador: 'Seus dados ficam guardados só neste navegador e não aparecem em outro aparelho.',
+  memoria: 'Este navegador não deixou guardar nada, então tudo some quando você fechar a página.'
+};
+const AVISO_SEM_IA = 'A análise por IA não está disponível nesta conta. Você ainda pode preencher tudo à mão.';
+const MSG_FALHA_IA = 'A análise falhou. Toque em tentar de novo.';
+const MSG_IMAGEM = 'Essa imagem não pôde ser lida. Tente outra foto (JPG ou PNG).';
+const CODIGOS_SEM_IA = ['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'];
+const MSG_SEM_CHAVE = 'A IA do site ainda não foi configurada. Tente mais tarde.';
+const MSG_SERVIDOR_FORA = 'Não foi possível falar com o servidor. Confira sua conexão e tente de novo.';
+const MSG_PAGINA = {
+  bloqueado: 'Essa loja não deixou abrir a página. Envie o print do produto.',
+  sem_conteudo: 'Não deu para ler os produtos dessa página. Abra o produto e envie o link dele, ou envie o print.',
+  tempo: 'A loja demorou demais para responder. Tente de novo.',
+  url_invalida: 'Esse link não parece válido. Confira e cole de novo.',
+  limite: 'Limite de uso atingido. Tente de novo mais tarde.',
+  outro: 'Não foi possível abrir esse link. Tente de novo ou envie o print.'
+};
+
+/* ---------- Utilidades ---------- */
+const $ = s => document.querySelector(s);
+const arr = v => Array.isArray(v) ? v : [];
+const str = (v, max = 200) => typeof v === 'string' ? v.trim().slice(0, max) : '';
+const hexOk = v => typeof v === 'string' && HEX.test(v.trim()) ? v.trim().toUpperCase() : '';
+const colorOf = v => typeof v === 'string' && HEX.test(v) ? v : CINZA;
+const clone = v => JSON.parse(JSON.stringify(v));
+const agora = () => new Date().toISOString();
+const fmtForm = v => (FORMALIDADES.find(f => f[0] === v) || FORMALIDADES[0])[1];
+const uniq = a => [...new Set(a)];
+const ehHttps = u => typeof u === 'string' && /^https:\/\//i.test(u);
+const ehHttp = u => typeof u === 'string' && /^https?:\/\//i.test(u);
+const urlOk = (v, max = 2000) => typeof v === 'string' && v.trim().length <= max && ehHttp(v.trim()) ? v.trim() : '';
+function uniqSlug(a) {
+  const vistos = new Set(), out = [];
+  for (const x of a) { const k = slug(x); if (!vistos.has(k)) { vistos.add(k); out.push(x); } }
+  return out;
+}
+
+function rid() {
+  const a = new Uint8Array(10);
+  crypto.getRandomValues(a);
+  return Array.from(a, b => (b % 36).toString(36)).join('');
+}
+function slug(s) {
+  return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
+}
+function dataBR(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? '' : d.toLocaleDateString('pt-BR');
+}
+function withTimeout(p, ms) {
+  let t;
+  return Promise.race([
+    p.finally(() => clearTimeout(t)),
+    new Promise((_, rej) => { t = setTimeout(() => rej({ code: 'timeout' }), ms); })
+  ]);
+}
+
+const PROPS = new Set(['checked', 'disabled', 'selected', 'multiple', 'open']);
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  let valor;
+  if (props) {
+    for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k === 'value') valor = v;
+      else if (k === 'style') Object.assign(el.style, v);
+      else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+      else if (PROPS.has(k)) el[k] = !!v;
+      else el.setAttribute(k, v === true ? '' : String(v));
+    }
+  }
+  for (const c of kids.flat()) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : String(c));
+  }
+  if (valor !== undefined) el.value = valor;
+  return el;
+}
+
+/* ---------- Estado ---------- */
+const S = {
+  tab: 'ficha', ultimaTab: '', ready: false,
+  items: [], looks: [], temPerfil: false,
+  fd: null, fdDirty: false,
+  abertos: new Set(['sobre']),
+  ai: { status: 'pending', imagesOk: false, maxImages: 0, avisoFechado: false },
+  busy: null, erros: {},
+  personFotos: [],
+  pecaFiltro: { status: 'tenho', cat: '' },
+  sheet: null, sheetFile: null, confirmarPeca: false,
+  lk: { ocasiao: '', desejo: false, sugestoes: null, manual: { aberto: false, titulo: '', ocasiao: '', ids: [] }, filtro: '', confirmar: '' },
+  av: { desc: '', file: null, url: '', resultado: null, guardado: false, link: '', pagina: null, garimpo: null, guardando: false },
+  notaInicio: ''
+};
+const refs = {};
+
+/* ---------- Armazenamento ---------- */
+const IDB_NAME = 'guarda-roupa', IDB_STORE = 'docs';
+function idbOpen() {
+  return new Promise((res, rej) => {
+    let r;
+    try { r = indexedDB.open(IDB_NAME, 1); } catch (e) { rej(e); return; }
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('blocked'));
+  });
+}
+function idbTx(db, mode, fn) {
+  return new Promise((res, rej) => {
+    let tx, out;
+    try {
+      tx = db.transaction(IDB_STORE, mode);
+      const req = fn(tx.objectStore(IDB_STORE));
+      if (req) req.onsuccess = () => { out = req.result; };
+    } catch (e) { rej(e); return; }
+    tx.oncomplete = () => res(out);
+    tx.onerror = () => rej(tx.error);
+    tx.onabort = () => rej(tx.error);
+  });
+}
+const idbAll = db => idbTx(db, 'readonly', st => st.getAll()).then(r => arr(r).filter(x => x && typeof x.id === 'string').map(x => ({ id: x.id, data: x.data })));
+const idbPut = (db, id, data) => idbTx(db, 'readwrite', st => st.put({ id, data }));
+const idbDel = (db, id) => idbTx(db, 'readwrite', st => st.delete(id));
+const ehQuota = e => e && (e.code === 'quota_exceeded' || e.name === 'QuotaExceededError');
+
+async function conectarNuvem() {
+  const c = window.claude;
+  const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
+  if (!db || !user) return null;
+  const uid = await user.id();
+  if (!uid || typeof uid !== 'string') return null;
+  const col = db.collection('data/users/' + uid);
+  const snap = await col.get();
+  const docs = [];
+  for (const d of arr(snap && snap.docs)) {
+    if (d && d.exists === true) {
+      try { docs.push({ id: String(d.id), data: clone(d.data()) }); } catch (e) { console.error(e); }
+    }
+  }
+  return { col, docs };
+}
+
+const store = {
+  mode: 'memoria', col: null, idb: null, mem: new Map(), cache: null,
+  fila: Promise.resolve(),
+  carry: null, onModeChange: null,
+
+  async init() {
+    let timedOut = false, nuvem = null;
+    if (window.claude?.use) {
+      try { nuvem = await withTimeout(conectarNuvem(), 10000); }
+      catch (e) { timedOut = e && e.code === 'timeout'; if (!timedOut) console.error(e); }
+    }
+    if (nuvem) {
+      this.col = nuvem.col; this.cache = nuvem.docs; this.mode = 'nuvem';
+      return { timedOut: false };
+    }
+    await this.paraNavegador();
+    return { timedOut };
+  },
+
+  paraMemoria() {
+    this.mode = 'memoria'; this.idb = null;
+    for (const d of (this.carry ? this.carry() : [])) if (!this.mem.has(d.id)) this.mem.set(d.id, clone(d.data));
+    if (this.onModeChange) this.onModeChange();
+  },
+
+  async paraNavegador() {
+    this.col = null;
+    try { this.idb = await idbOpen(); this.mode = 'navegador'; }
+    catch (e) { console.error(e); this.idb = null; this.mode = 'memoria'; }
+  },
+
+  async fallback() {
+    await this.paraNavegador();
+    const atuais = this.carry ? this.carry() : [];
+    if (this.mode === 'navegador') {
+      try {
+        const tem = new Set((await idbAll(this.idb)).map(d => d.id));
+        for (const d of atuais) if (!tem.has(d.id)) await idbPut(this.idb, d.id, clone(d.data));
+      } catch (e) { console.error(e); }
+    } else {
+      for (const d of atuais) this.mem.set(d.id, clone(d.data));
+    }
+    if (this.onModeChange) this.onModeChange();
+  },
+
+  enfileirar(fn) {
+    const p = this.fila.then(fn);
+    this.fila = p.catch(() => {});
+    return p;
+  },
+
+  list() { return this.enfileirar(() => this._list()); },
+  async _list() {
+    if (this.mode === 'nuvem') {
+      if (this.cache) { const c = this.cache; this.cache = null; return c; }
+      const snap = await this.col.get();
+      return arr(snap && snap.docs).filter(d => d && d.exists === true).map(d => ({ id: String(d.id), data: clone(d.data()) }));
+    }
+    if (this.mode === 'navegador') {
+      try { return await idbAll(this.idb); }
+      catch (e) { console.error(e); this.paraMemoria(); }
+    }
+    return [...this.mem.entries()].map(([id, data]) => ({ id, data: clone(data) }));
+  },
+
+  put(id, obj) { return this.enfileirar(() => this._put(id, clone(obj))); },
+  async _put(id, obj) {
+    if (this.mode === 'nuvem') {
+      try { await this.col.doc(id).set(obj); return; }
+      catch (e) {
+        if (e && e.code === 'invalid_argument') { await this.fallback(); return this._put(id, obj); }
+        throw e;
+      }
+    }
+    if (this.mode === 'navegador') {
+      try { await idbPut(this.idb, id, obj); return; }
+      catch (e) {
+        if (ehQuota(e)) throw { code: 'quota_exceeded', message: 'quota' };
+        console.error(e); this.paraMemoria();
+      }
+    }
+    this.mem.set(id, obj);
+  },
+
+  remove(id) { return this.enfileirar(() => this._remove(id)); },
+  async _remove(id) {
+    if (this.mode === 'nuvem') {
+      try { await this.col.doc(id).delete(); return; }
+      catch (e) {
+        if (e && e.code === 'invalid_argument') { await this.fallback(); return this._remove(id); }
+        throw e;
+      }
+    }
+    if (this.mode === 'navegador') {
+      try { await idbDel(this.idb, id); return; }
+      catch (e) { console.error(e); this.paraMemoria(); }
+    }
+    this.mem.delete(id);
+  }
+};
+
+function docsAtuais() {
+  const out = [];
+  if (S.temPerfil) out.push({ id: 'profile', data: perfilParaSalvar(S.fd, false) });
+  for (const i of S.items) out.push(i);
+  for (const l of S.looks) out.push(l);
+  return out;
+}
+
+/* ---------- Normalização ---------- */
+function normCores(v, max = 3) {
+  return arr(v).map(c => ({ nome: str(c && c.nome, 40), hex: hexOk(c && c.hex) })).filter(c => c.nome || c.hex).slice(0, max);
+}
+function normItem(d) {
+  d = d && typeof d === 'object' ? d : {};
+  const o = {
+    tipo: 'item',
+    status: d.status === 'desejo' ? 'desejo' : 'tenho',
+    nome: str(d.nome, 80) || 'Peça sem nome',
+    categoria: CATEGORIAS.includes(d.categoria) ? d.categoria : 'Outros',
+    cores: normCores(d.cores),
+    estampa: ESTAMPAS.includes(d.estampa) ? d.estampa : '',
+    formalidade: FORMALIDADES.some(f => f[0] === d.formalidade) ? d.formalidade : 'casual',
+    estacao: ESTACOES.includes(d.estacao) ? d.estacao : '',
+    observacao: str(d.observacao, 500),
+    foto: typeof d.foto === 'string' && d.foto.startsWith('data:image/') ? d.foto : '',
+    criadoEm: str(d.criadoEm, 40) || agora()
+  };
+  const link = urlOk(d.link);
+  if (link) o.link = link;
+  return o;
+}
+function normLook(d) {
+  d = d && typeof d === 'object' ? d : {};
+  return {
+    tipo: 'look',
+    titulo: str(d.titulo, 80) || 'Look',
+    ocasiao: str(d.ocasiao, 40),
+    itemIds: uniq(arr(d.itemIds).filter(x => typeof x === 'string')).slice(0, 12),
+    porque: str(d.porque, 300),
+    criadoEm: str(d.criadoEm, 40) || agora(),
+    origem: d.origem === 'ia' ? 'ia' : 'manual'
+  };
+}
+function normConfianca(v) {
+  const s = str(v, 10).toLowerCase();
+  if (s === 'alta') return 'alta';
+  if (s === 'média' || s === 'media') return 'média';
+  return 'baixa';
+}
+function normAnalise(r, geradaEm) {
+  if (!r || typeof r !== 'object') return null;
+  const a = {
+    resumo: str(r.resumo, 700),
+    paleta: arr(r.paleta).map(c => ({ nome: str(c && c.nome, 40), hex: hexOk(c && c.hex), uso: str(c && c.uso, 90) })).filter(c => c.nome).slice(0, 12),
+    neutros: arr(r.neutros).map(c => ({ nome: str(c && c.nome, 40), hex: hexOk(c && c.hex) })).filter(c => c.nome).slice(0, 6),
+    evitar: arr(r.evitar).map(c => ({ nome: str(c && c.nome, 40), hex: hexOk(c && c.hex), motivo: str(c && c.motivo, 160) })).filter(c => c.nome).slice(0, 6),
+    caimento: arr(r.caimento).map(c => ({ peca: str(c && c.peca, 50), recomendacao: str(c && c.recomendacao, 300) })).filter(c => c.peca && c.recomendacao).slice(0, 10),
+    modelos: arr(r.modelos).map(s => str(s, 140)).filter(Boolean).slice(0, 10),
+    confianca: normConfianca(r.confianca),
+    faltou: arr(r.faltou).map(s => str(s, 160)).filter(Boolean).slice(0, 8),
+    geradaEm: str(geradaEm, 40) || agora()
+  };
+  if (!a.resumo && !a.paleta.length) return null;
+  return a;
+}
+function normCaracteristicas(c) {
+  c = c && typeof c === 'object' ? c : {};
+  const out = {};
+  for (const k of CAR_KEYS) out[k] = str(c[k], 80);
+  out.subtom = SUBTONS.includes(out.subtom.toLowerCase()) ? out.subtom.toLowerCase() : '';
+  const ct = out.contraste.toLowerCase().replace('medio', 'médio');
+  out.contraste = CONTRASTES.includes(ct) ? ct : '';
+  return out;
+}
+
+/* ---------- Perfil (ficha) ---------- */
+function draftFromProfile(p) {
+  p = p && typeof p === 'object' ? p : {};
+  const s = (v, m = 200) => typeof v === 'string' ? v.slice(0, m) : (typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
+  const sub = (o, keys, m) => { const r = {}; const src = o && typeof o === 'object' ? o : {}; for (const k of keys) r[k] = s(src[k], m); return r; };
+  return {
+    nome: s(p.nome, 80),
+    vestir: VESTIR.some(v => v[0] === p.vestir) ? p.vestir : '',
+    altura_cm: s(p.altura_cm, 6),
+    peso_kg: s(p.peso_kg, 6),
+    tamanhos: sub(p.tamanhos, TAM_KEYS, 40),
+    medidas_cm: sub(p.medidas_cm, MED_KEYS, 6),
+    ocasioes: uniqSlug(arr(p.ocasioes).filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 40))).slice(0, 20),
+    gosta: s(p.gosta, 1000),
+    evita: s(p.evita, 1000),
+    caracteristicas: normCaracteristicas(p.caracteristicas),
+    analise: p.analise ? normAnalise(p.analise, p.analise.geradaEm) : null
+  };
+}
+function numero(v) {
+  const x = parseFloat(String(v ?? '').replace(',', '.'));
+  return Number.isFinite(x) && x > 0 ? Math.round(x * 10) / 10 : undefined;
+}
+function perfilParaSalvar(fd, comData = true) {
+  const s = v => String(v ?? '').trim() || undefined;
+  const pick = (o, keys, f) => { const r = {}; for (const k of keys) { const v = f(o[k]); if (v !== undefined) r[k] = v; } return r; };
+  const obj = {
+    nome: s(fd.nome),
+    vestir: fd.vestir || undefined,
+    altura_cm: numero(fd.altura_cm),
+    peso_kg: numero(fd.peso_kg),
+    tamanhos: pick(fd.tamanhos, TAM_KEYS, s),
+    medidas_cm: pick(fd.medidas_cm, MED_KEYS, numero),
+    ocasioes: fd.ocasioes.slice(),
+    gosta: s(fd.gosta),
+    evita: s(fd.evita),
+    caracteristicas: pick(fd.caracteristicas, CAR_KEYS, s),
+    analise: fd.analise || undefined,
+    atualizadoEm: comData ? agora() : undefined
+  };
+  return clone(obj);
+}
+function perfilParaPrompt(fd) {
+  const p = perfilParaSalvar(fd, false);
+  delete p.analise;
+  for (const k of ['tamanhos', 'medidas_cm', 'caracteristicas']) if (!Object.keys(p[k]).length) delete p[k];
+  if (!p.ocasioes.length) delete p.ocasioes;
+  return p;
+}
+
+function grupos(fd) {
+  const cheio = v => String(v ?? '').trim() !== '';
+  const conta = (o, keys) => keys.filter(k => cheio(o[k])).length;
+  return [
+    { k: 'car', v: fd.analise ? 1 : Math.min(1, conta(fd.caracteristicas, CAR_KEYS) / 4), dica: 'Gere a análise com fotos ou descreva pele, cabelo e olhos para acertar as cores.' },
+    { k: 'med', v: Math.min(1, conta(fd.medidas_cm, MED_KEYS) / 3), dica: 'Acrescente suas medidas para acertar o caimento.' },
+    { k: 'oc', v: fd.ocasioes.length ? 1 : 0, dica: 'Marque onde você mais vai para os looks fazerem sentido.' },
+    { k: 'tam', v: Math.min(1, conta(fd.tamanhos, TAM_KEYS) / 2), dica: 'Informe os tamanhos que usa para a avaliação indicar o tamanho certo.' },
+    { k: 'ap', v: conta(fd, ['altura_cm', 'peso_kg']) / 2, dica: 'Informe altura e peso para orientar comprimentos e proporções.' },
+    { k: 'gos', v: (cheio(fd.gosta) || cheio(fd.evita)) ? 1 : 0, dica: 'Conte o que gosta e o que evita para afinar as sugestões.' }
+  ];
+}
+
+/* ---------- Dados carregados ---------- */
+function upsert(lista, id, data) {
+  const i = lista.findIndex(x => x.id === id);
+  if (i >= 0) lista[i] = { id, data }; else lista.push({ id, data });
+}
+function carregarDocs(docs) {
+  const items = [], looks = [];
+  for (const d of arr(docs)) {
+    if (!d || typeof d.id !== 'string' || !d.data || typeof d.data !== 'object') continue;
+    if (d.id === 'profile') {
+      S.temPerfil = true;
+      if (!S.fdDirty) S.fd = draftFromProfile(d.data);
+    } else if (d.id.startsWith('item_') && d.data.tipo === 'item') items.push({ id: d.id, data: normItem(d.data) });
+    else if (d.id.startsWith('look_') && d.data.tipo === 'look') looks.push({ id: d.id, data: normLook(d.data) });
+  }
+  const porData = (a, b) => String(b.data.criadoEm).localeCompare(String(a.data.criadoEm));
+  S.items = items.sort(porData);
+  S.looks = looks.sort(porData);
+}
+const itemPorId = id => S.items.find(i => i.id === id);
+
+/* ---------- Imagens ---------- */
+function carregarImg(src) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => rej({ code: 'imagem' });
+    img.src = src;
+  });
+}
+async function paraImagem(fonte) {
+  if (typeof fonte === 'string') return carregarImg(fonte);
+  const url = URL.createObjectURL(fonte);
+  try { return await carregarImg(url); } finally { URL.revokeObjectURL(url); }
+}
+function desenhar(img, max) {
+  const w = img.naturalWidth || img.width, hh = img.naturalHeight || img.height;
+  const k = Math.min(1, max / Math.max(w, hh, 1));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k));
+  c.height = Math.max(1, Math.round(hh * k));
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+async function miniaturaDataURL(fonte) {
+  return desenhar(await paraImagem(fonte), 480).toDataURL('image/jpeg', 0.72);
+}
+async function blobParaIA(fonte) {
+  const c = desenhar(await paraImagem(fonte), 1280);
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej({ code: 'imagem' }), 'image/jpeg', 0.85));
+}
+function arquivosDeImagem(lista) {
+  return [...(lista || [])].filter(f => f && typeof f.type === 'string' && f.type.startsWith('image/'));
+}
+
+/* ---------- Servidor próprio (só fora do Claude) ---------- */
+function erroCod(code, extra) { return Object.assign({ code }, extra || {}); }
+function codigoDoServidor(status, erro) {
+  if (status === 429) return 'rate_limited';
+  if (status === 503 && erro === 'sem_chave') return 'sem_chave';
+  return 'upstream_error';
+}
+// Todo fetch do app passa por aqui. Dentro do Claude (CSP) nada é buscado.
+async function apiFetch(caminho, init, o) {
+  if (ia.modo !== 'servidor' || window.claude) throw erroCod('servidor_fora');
+  o = o || {};
+  const ctrl = new AbortController();
+  const repassa = () => ctrl.abort();
+  const sig = o.signal;
+  if (sig) { if (sig.aborted) ctrl.abort(); else sig.addEventListener('abort', repassa, { once: true }); }
+  const t = setTimeout(() => ctrl.abort(), o.ms || 60000);
+  try {
+    const r = await fetch(API_BASE + caminho, Object.assign({}, init, { signal: ctrl.signal, credentials: 'omit' }));
+    if (o.blob) {
+      if (!r.ok) throw erroCod('upstream_error', { status: r.status });
+      return await r.blob();
+    }
+    let d = null;
+    try { d = await r.json(); } catch (e) { if (ctrl.signal.aborted) throw e; d = null; }
+    if (!r.ok) throw erroCod(codigoDoServidor(r.status, d && d.erro), { status: r.status, erro: (d && typeof d.erro === 'string') ? d.erro : '' });
+    return d && typeof d === 'object' ? d : {};
+  } catch (e) {
+    if (e && e.code) throw e;
+    if (sig && sig.aborted) throw erroCod('cancelled');
+    throw erroCod('servidor_fora');
+  } finally {
+    clearTimeout(t);
+    if (sig) sig.removeEventListener('abort', repassa);
+  }
+}
+const apiPost = (caminho, corpo, o) => apiFetch(caminho, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }, o);
+async function apiImagemBlob(url, signal) {
+  const b = await apiFetch('/api/imagem?url=' + encodeURIComponent(url), { method: 'GET' }, { signal, ms: 20000, blob: true });
+  if (!b || !String(b.type).startsWith('image/')) throw erroCod('imagem');
+  return b;
+}
+async function fotoDaLoja(url) {
+  if (!ehHttp(url) || ia.modo !== 'servidor') return '';
+  try { return await miniaturaDataURL(await apiImagemBlob(url)); }
+  catch (e) { console.error(e); return ''; }
+}
+async function blobJpegBase64(fonte) {
+  const c = desenhar(await paraImagem(fonte), 1280);
+  return c.toDataURL('image/jpeg', 0.8).split(',')[1] || '';
+}
+function jsonTolerante(t) {
+  if (typeof t !== 'string') return undefined;
+  const tenta = x => { try { return JSON.parse(x); } catch (e) { return undefined; } };
+  let v = tenta(t.trim());
+  if (v !== undefined) return v;
+  const bloco = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (bloco) { v = tenta(bloco[1].trim()); if (v !== undefined) return v; }
+  const i = t.search(/[{[]/), j = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+  if (i >= 0 && j > i) return tenta(t.slice(i, j + 1));
+  return undefined;
+}
+
+/* ---------- IA (camada única: Claude ou servidor) ---------- */
+const ia = {
+  modo: 'nenhum', disponivel: false, aceitaImagens: false, aceitaLinks: false, maxImagens: 0,
+  semChave: false, _sample: null, _verificou: false,
+  async iniciar() {
+    if (window.claude) {
+      if (!window.claude.use) return;
+      const s = await window.claude.use('sample');
+      if (!s) return;
+      this._sample = s;
+      this.modo = 'claude';
+      const lim = await s.limits().catch(() => null);
+      if (lim && lim.images) {
+        const mc = Number(lim.images.maxCount);
+        this.maxImagens = Math.min(4, Number.isFinite(mc) && mc > 0 ? Math.floor(mc) : 4);
+        this.aceitaImagens = this.maxImagens > 0;
+      }
+      this.disponivel = true;
+      return;
+    }
+    this.modo = 'servidor';
+    this.disponivel = true;
+    this.aceitaImagens = true;
+    this.aceitaLinks = true;
+    this.maxImagens = 4;
+  },
+  async verificarServidor() {
+    if (this.modo !== 'servidor' || this._verificou) return;
+    this._verificou = true;
+    try {
+      const r = await apiFetch('/health', { method: 'GET' }, { ms: 8000 });
+      if (r && r.ia === false) this.semChave = true;
+    } catch (e) { console.error(e); }
+  },
+  async json(prompt, o) {
+    o = o || {};
+    const imagens = arr(o.imagens);
+    if (this.modo === 'claude') {
+      const opts = { modelTier: o.nivel === 'rapido' ? 'quick' : 'default' };
+      if (o.semCache) opts.cache = false;
+      if (imagens.length) opts.images = imagens;
+      opts.signal = o.signal;
+      return this._sample.json(prompt, opts);
+    }
+    if (this.modo !== 'servidor') throw erroCod('not_granted');
+    if (this.semChave) throw erroCod('sem_chave');
+    const corpo = { prompt, nivel: o.nivel === 'rapido' ? 'rapido' : 'padrao' };
+    if (imagens.length) {
+      try { corpo.imagens = await Promise.all(imagens.slice(0, 6).map(async b => ({ tipo: 'image/jpeg', dados: await blobJpegBase64(b) }))); }
+      catch (e) { throw erroCod('image_rejected'); }
+    }
+    const urls = arr(o.urlsImagem).filter(ehHttp).slice(0, 8);
+    if (urls.length) corpo.urlsImagem = urls;
+    let r;
+    try { r = await apiPost('/api/ia', corpo, { signal: o.signal, ms: 150000 }); }
+    catch (e) { if (e && e.code === 'sem_chave') this.semChave = true; throw e; }
+    const v = jsonTolerante(r.texto);
+    if (v === undefined) throw erroCod('invalid_json');
+    return v;
+  }
+};
+const iaOn = () => S.ai.status === 'ready' && ia.disponivel;
+async function iniciarIA() {
+  try { await ia.iniciar(); }
+  catch (e) { console.error(e); ia.disponivel = false; }
+  S.ai.status = ia.disponivel ? 'ready' : 'none';
+  S.ai.imagesOk = ia.aceitaImagens;
+  S.ai.maxImages = ia.maxImagens;
+  render();
+  if (ia.modo === 'servidor') ia.verificarServidor();
+}
+async function chamarIA(chave, prompt, opts) {
+  if (!ia.disponivel || S.busy) return null;
+  const ctrl = new AbortController();
+  S.busy = { chave, ctrl, texto: '' };
+  delete S.erros[chave];
+  render();
+  try {
+    const r = await ia.json(prompt, Object.assign({}, opts, { signal: ctrl.signal }));
+    if (r == null || typeof r !== 'object') { S.erros[chave] = MSG_FALHA_IA; return null; }
+    return r;
+  } catch (e) {
+    tratarErroIA(chave, e);
+    return null;
+  } finally {
+    S.busy = null;
+    render();
+  }
+}
+// Várias etapas (página + IA) sob um único botão Parar
+async function emEtapas(chave, fn) {
+  if (S.busy) return;
+  const ctrl = new AbortController();
+  S.busy = { chave, ctrl, texto: '' };
+  delete S.erros[chave];
+  render();
+  const etapa = t => { if (S.busy && S.busy.ctrl === ctrl) { S.busy.texto = t; render(); } };
+  try { await fn(ctrl.signal, etapa); }
+  catch (e) {
+    if (ctrl.signal.aborted || (e && e.code === 'cancelled')) { /* parado pela pessoa */ }
+    else if (e && e.pagina) S.erros[chave] = msgPagina(e);
+    else tratarErroIA(chave, e);
+  } finally {
+    S.busy = null;
+    render();
+  }
+}
+function msgPagina(e) {
+  if (e.code === 'servidor_fora') return MSG_SERVIDOR_FORA;
+  if (e.code === 'rate_limited' || e.erro === 'limite') return MSG_PAGINA.limite;
+  return MSG_PAGINA[e.erro] || MSG_PAGINA.outro;
+}
+function tratarErroIA(chave, e) {
+  const code = e && e.code;
+  if (code === 'cancelled') return;
+  if (CODIGOS_SEM_IA.includes(code)) { S.ai.status = 'off'; S.ai.avisoFechado = false; return; }
+  const msgs = {
+    sem_chave: MSG_SEM_CHAVE,
+    servidor_fora: MSG_SERVIDOR_FORA,
+    images_unavailable: 'O envio de fotos para a IA não está disponível. Toque de novo para analisar só com o texto.',
+    rate_limited: 'Limite de uso atingido. Tente de novo mais tarde.',
+    session_expired: 'Entre de novo na sua conta Claude e tente outra vez.',
+    image_rejected: MSG_IMAGEM,
+    refused: 'Não foi possível analisar esse conteúdo. Tente com outra foto ou descrição.'
+  };
+  if (code === 'images_unavailable') { S.ai.imagesOk = false; ia.aceitaImagens = false; }
+  S.erros[chave] = msgs[code] || MSG_FALHA_IA;
+}
+function pararIA() { if (S.busy) S.busy.ctrl.abort(); }
+function painelIA(chave) {
+  const out = [];
+  if (S.busy && S.busy.chave === chave) {
+    out.push(h('div', { class: 'analisando', role: 'status' },
+      h('span', {}, h('strong', {}, (S.busy.texto || 'Analisando…') + ' '), 'Isso pode levar até um minuto.'),
+      h('button', { type: 'button', class: 'btn', id: 'parar-' + chave, onclick: pararIA }, 'Parar')));
+  }
+  if (S.erros[chave]) out.push(h('p', { class: 'erro', role: 'alert' }, S.erros[chave]));
+  return out;
+}
+function textoIAIndisponivel() {
+  return S.ai.status === 'pending' ? 'Verificando se a análise por IA está disponível…' : AVISO_SEM_IA;
+}
+
+/* ---------- Mensagens ---------- */
+let toastT = 0;
+function toast(msg) {
+  const el = $('#aviso-vivo');
+  el.textContent = msg;
+  el.classList.add('vis');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { el.classList.remove('vis'); }, 3800);
+}
+function msgErroSalvar(e) {
+  if (e && e.code === 'quota_exceeded') return 'O espaço para guardar acabou. Exclua fotos ou peças que não usa e tente de novo.';
+  if (e && e.code === 'imagem') return MSG_IMAGEM;
+  return 'Não foi possível salvar. Tente de novo.';
+}
+function falha(e) { console.error(e); toast(msgErroSalvar(e)); render(); }
+function act(fn) {
+  return ev => {
+    try { const p = fn(ev); if (p && typeof p.then === 'function') p.catch(falha); }
+    catch (e) { falha(e); }
+  };
+}
+
+/* ---------- Selo de armazenamento ---------- */
+function atualizarSelo() {
+  const b = $('#selo-modo');
+  b.className = 'selo modo-' + store.mode;
+  $('#selo-texto').textContent = MODO_TXT[store.mode];
+  $('#selo-info').textContent = MODO_TXT[store.mode] + '. ' + MODO_INFO[store.mode];
+}
+
+/* ---------- Render geral ---------- */
+function render() {
+  for (const t of TABS) {
+    const a = $('#aba-' + t);
+    a.classList.toggle('ativa', t === S.tab);
+    if (t === S.tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  if (!S.ready) return;
+  const focoId = document.activeElement && document.activeElement.id;
+  const tela = h('div', { class: 'tela' + (S.ultimaTab !== S.tab ? ' entra' : '') });
+  tela.append(...avisosGerais());
+  const telas = { ficha: telaFicha, pecas: telaPecas, looks: telaLooks, avaliar: telaAvaliar };
+  tela.append(...telas[S.tab]());
+  $('#conteudo').replaceChildren(tela);
+  S.ultimaTab = S.tab;
+  if (S.sheet && $('#folha').open) renderFolha();
+  if (focoId) {
+    const el = document.getElementById(focoId);
+    if (el && el !== document.activeElement) el.focus({ preventScroll: true });
+  }
+}
+function avisosGerais() {
+  const out = [];
+  if (S.notaInicio) {
+    out.push(h('div', { class: 'aviso' }, h('p', {}, S.notaInicio),
+      h('button', { type: 'button', class: 'btn btn-texto', id: 'fechar-nota', onclick: () => { S.notaInicio = ''; render(); } }, 'Fechar')));
+  }
+  if ((S.ai.status === 'none' || S.ai.status === 'off') && !S.ai.avisoFechado) {
+    out.push(h('div', { class: 'aviso' }, h('p', {}, AVISO_SEM_IA),
+      h('button', { type: 'button', class: 'btn btn-texto', id: 'fechar-aviso-ia', onclick: () => { S.ai.avisoFechado = true; render(); } }, 'Fechar')));
+  }
+  return out;
+}
+
+/* ---------- Componentes ---------- */
+function campoTexto(id, rotulo, obj, key, o = {}) {
+  const props = {
+    id, name: id, placeholder: o.ph, autocomplete: 'off', maxlength: o.max || 200,
+    value: obj[key] || '', inputmode: o.inputmode,
+    'aria-describedby': o.ajuda ? id + '-ajuda' : null,
+    oninput: e => { obj[key] = e.target.value; if (o.onInput) o.onInput(); }
+  };
+  const inp = o.area ? h('textarea', Object.assign(props, { rows: 3 })) : h('input', Object.assign(props, { type: 'text' }));
+  return h('div', { class: 'campo' + (o.cheio ? ' cheio' : '') },
+    h('label', { for: id }, rotulo), inp,
+    o.ajuda ? h('p', { class: 'ajuda', id: id + '-ajuda' }, o.ajuda) : null);
+}
+function campoSelect(id, rotulo, obj, key, opcoes, o = {}) {
+  const sel = h('select', {
+    id, name: id, value: obj[key] || '',
+    onchange: e => { obj[key] = e.target.value; if (o.onInput) o.onInput(); }
+  }, opcoes.map(([v, l]) => h('option', { value: v }, l)));
+  return h('div', { class: 'campo' + (o.cheio ? ' cheio' : '') }, h('label', { for: id }, rotulo), sel);
+}
+function zonaArquivo(id, titulo, multiple, aoEscolher) {
+  const input = h('input', {
+    type: 'file', id, name: id, accept: 'image/*', class: 'sr', multiple,
+    onchange: act(e => { const fs = arquivosDeImagem(e.target.files); e.target.value = ''; return aoEscolher(fs); })
+  });
+  const zona = h('label', {
+    class: 'zona', for: id,
+    ondragover: e => { e.preventDefault(); zona.classList.add('sobre'); },
+    ondragleave: () => zona.classList.remove('sobre'),
+    ondrop: act(e => { e.preventDefault(); zona.classList.remove('sobre'); return aoEscolher(arquivosDeImagem(e.dataTransfer && e.dataTransfer.files)); })
+  }, h('strong', {}, titulo), h('span', {}, 'ou arraste a imagem para cá'), input);
+  return zona;
+}
+function amostra(c, extra) {
+  return h('figure', { class: 'amostra' },
+    h('div', { class: 'tecido', style: { backgroundColor: colorOf(c.hex) }, 'aria-hidden': 'true' }),
+    h('figcaption', {},
+      h('strong', {}, c.nome),
+      extra ? h('span', { class: extra.cls }, extra.texto) : null,
+      h('span', { class: 'hex' }, c.hex || 'cor não informada')));
+}
+function seloConfianca(nivel) {
+  const n = nivel === 'alta' ? 3 : nivel === 'média' ? 2 : 1;
+  return h('span', { class: 'conf' },
+    h('span', { class: 'barras', 'aria-hidden': 'true' }, [1, 2, 3].map(i => h('i', { class: i <= n ? 'on' : '' }))),
+    'Confiança ' + nivel);
+}
+function ladrilho(it) {
+  const d = it.data;
+  if (d.foto) return h('div', { class: 'ladrilho' }, h('img', { src: d.foto, alt: d.nome, loading: 'lazy' }));
+  return h('div', { class: 'ladrilho sem-foto', style: { backgroundColor: colorOf(d.cores[0] && d.cores[0].hex) } }, h('span', {}, d.nome));
+}
+function colagem(ids) {
+  const its = ids.map(itemPorId).filter(Boolean).slice(0, 8);
+  const n = its.length <= 2 ? 'n2' : its.length === 4 || its.length > 6 ? 'n4' : '';
+  return h('div', { class: 'colagem ' + n }, its.map(ladrilho));
+}
+
+/* ---------- Tela: Ficha ---------- */
+function medidor() {
+  const pctAntes = S.medPct || 0;
+  const cheia = h('div', { class: 'fita-cheia', style: { width: pctAntes + '%' } });
+  const tiques = [];
+  for (let i = 0; i <= 20; i++) {
+    const maior = i % 2 === 0;
+    tiques.push(h('span', { class: 'tique' + (maior ? ' maior' : ''), style: { left: (i * 5) + '%' } }));
+    if (maior && i > 0 && i < 20) tiques.push(h('span', { class: 'tique-n', style: { left: (i * 5) + '%' } }, String(i * 5)));
+  }
+  const fita = h('div', { class: 'fita', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': 'Completude da ficha' }, cheia, tiques);
+  const num = h('span', { class: 'num' });
+  const dica = h('p', { class: 'fita-dica' });
+  refs.med = { cheia, fita, num, dica };
+  const sec = h('section', { class: 'medidor' }, h('p', { class: 'medidor-titulo' }, 'Ficha ', num, ' completa'), fita, dica);
+  requestAnimationFrame(atualizarMedidor);
+  atualizarTextoMedidor();
+  return sec;
+}
+function calcPct() {
+  const g = grupos(S.fd);
+  return { pct: Math.round(g.reduce((s, x) => s + x.v, 0) / g.length * 100), proximo: g.find(x => x.v < 1) };
+}
+function atualizarTextoMedidor() {
+  const m = refs.med; if (!m) return;
+  const { pct, proximo } = calcPct();
+  m.num.textContent = pct + '%';
+  m.fita.setAttribute('aria-valuenow', String(pct));
+  m.dica.textContent = proximo ? proximo.dica : 'Ficha completa. Gere a análise de novo quando quiser atualizar.';
+  return pct;
+}
+function atualizarMedidor() {
+  const m = refs.med; if (!m) return;
+  const pct = atualizarTextoMedidor();
+  m.cheia.style.width = pct + '%';
+  S.medPct = pct;
+}
+function marcarSujo() {
+  S.fdDirty = true;
+  atualizarMedidor();
+  if (refs.sujo) refs.sujo.textContent = 'Alterações não salvas';
+}
+function dobra(k, titulo, ...corpo) {
+  return h('details', {
+    class: 'dobra', open: S.abertos.has(k),
+    ontoggle: e => { if (e.target.open) S.abertos.add(k); else S.abertos.delete(k); }
+  }, h('summary', {}, h('span', {}, titulo)), h('div', { class: 'dobra-corpo' }, ...corpo));
+}
+function telaFicha() {
+  const fd = S.fd;
+  const sujo = h('span', { class: 'sujo', 'aria-live': 'polite' }, S.fdDirty ? 'Alterações não salvas' : '');
+  refs.sujo = sujo;
+  const o = { onInput: marcarSujo };
+  const T = fd.tamanhos, M = fd.medidas_cm, C = fd.caracteristicas;
+
+  const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Ocasiões' });
+  const todasOc = uniqSlug([...OCASIOES, ...fd.ocasioes]);
+  for (const oc of todasOc) {
+    const b = h('button', {
+      type: 'button', class: 'chip', id: 'f-chip-' + slug(oc), 'aria-pressed': fd.ocasioes.includes(oc) ? 'true' : 'false',
+      onclick: () => {
+        const i = fd.ocasioes.indexOf(oc);
+        if (i >= 0) fd.ocasioes.splice(i, 1); else fd.ocasioes.push(oc);
+        b.setAttribute('aria-pressed', fd.ocasioes.includes(oc) ? 'true' : 'false');
+        marcarSujo();
+      }
+    }, oc);
+    chips.append(b);
+  }
+  const novaOc = h('input', { type: 'text', id: 'f-oc-nova', name: 'f-oc-nova', placeholder: 'Outra ocasião', maxlength: 40, autocomplete: 'off' });
+  const addOc = () => {
+    let v = novaOc.value.trim().slice(0, 40);
+    if (!v) return;
+    const igual = todasOc.find(x => slug(x) === slug(v));
+    if (igual) v = igual;
+    if (!fd.ocasioes.includes(v)) fd.ocasioes.push(v);
+    S.fdDirty = true;
+    render();
+    const el = document.getElementById('f-oc-nova'); if (el) el.focus();
+  };
+  novaOc.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addOc(); } });
+
+  const form = h('form', { id: 'f-form', novalidate: true, onsubmit: act(e => { e.preventDefault(); return salvarFicha(); }) },
+    dobra('sobre', 'Sobre você',
+      h('div', { class: 'campos' },
+        campoTexto('f-nome', 'Nome', fd, 'nome', Object.assign({ cheio: true, max: 80, ph: 'Como quer ser chamado' }, o)),
+        campoSelect('f-vestir', 'Como prefere se vestir', fd, 'vestir', [['', 'Escolha'], ...VESTIR], Object.assign({ cheio: true }, o)),
+        campoTexto('f-altura', 'Altura (cm)', fd, 'altura_cm', Object.assign({ inputmode: 'numeric', max: 6, ph: 'ex.: 175' }, o)),
+        campoTexto('f-peso', 'Peso (kg)', fd, 'peso_kg', Object.assign({ inputmode: 'decimal', max: 6, ph: 'ex.: 72' }, o)))),
+    dobra('tam', 'Tamanhos que usa',
+      h('div', { class: 'campos' },
+        campoTexto('f-tam-camiseta', 'Camiseta', T, 'camiseta', Object.assign({ max: 40, ph: 'ex.: M' }, o)),
+        campoTexto('f-tam-camisa', 'Camisa', T, 'camisa', Object.assign({ max: 40, ph: 'ex.: 3 ou M' }, o)),
+        campoTexto('f-tam-calca', 'Calça', T, 'calca', Object.assign({ max: 40, ph: 'ex.: 42' }, o)),
+        campoTexto('f-tam-sapato', 'Sapato', T, 'sapato', Object.assign({ max: 40, ph: 'ex.: 41' }, o)),
+        campoTexto('f-tam-outros', 'Outros', T, 'outros', Object.assign({ cheio: true, max: 120, ph: 'ex.: vestido 40, terno 50' }, o)))),
+    dobra('med', 'Medidas do corpo (cm)',
+      h('p', { class: 'ajuda' }, 'Use uma fita métrica justa, sem apertar, sobre roupa fina.'),
+      h('div', { class: 'campos' },
+        campoTexto('f-med-peito', 'Peito ou busto', M, 'peito', Object.assign({ inputmode: 'decimal', max: 6, ajuda: 'Na parte mais larga, passando por baixo dos braços.' }, o)),
+        campoTexto('f-med-cintura', 'Cintura', M, 'cintura', Object.assign({ inputmode: 'decimal', max: 6, ajuda: 'Na altura do umbigo, sem encolher a barriga.' }, o)),
+        campoTexto('f-med-quadril', 'Quadril', M, 'quadril', Object.assign({ inputmode: 'decimal', max: 6, ajuda: 'Na parte mais larga, com os pés juntos.' }, o)),
+        campoTexto('f-med-ombro', 'Ombros', M, 'ombro', Object.assign({ inputmode: 'decimal', max: 6, ajuda: 'De uma ponta do ombro à outra, pelas costas.' }, o)),
+        campoTexto('f-med-braco', 'Braço', M, 'braco', Object.assign({ inputmode: 'decimal', max: 6, ajuda: 'Da ponta do ombro ao pulso, braço levemente dobrado.' }, o)),
+        campoTexto('f-med-perna', 'Perna (entreperna)', M, 'perna', Object.assign({ inputmode: 'decimal', max: 6, ajuda: 'Da virilha ao chão, pela parte de dentro, descalço.' }, o)))),
+    dobra('oc', 'Onde você mais vai',
+      h('p', { class: 'ajuda' }, 'Marque quantas quiser.'),
+      chips,
+      h('div', { class: 'linha-add' }, h('label', { for: 'f-oc-nova', class: 'sr' }, 'Outra ocasião'), novaOc,
+        h('button', { type: 'button', class: 'btn', id: 'f-oc-add', onclick: addOc }, 'Acrescentar'))),
+    dobra('gos', 'Gostos',
+      h('div', { class: 'campos' },
+        campoTexto('f-gosta', 'O que você gosta de usar', fd, 'gosta', Object.assign({ area: true, cheio: true, max: 1000, ph: 'ex.: camisas de linho, cores sóbrias, tênis brancos' }, o)),
+        campoTexto('f-evita', 'O que você evita', fd, 'evita', Object.assign({ area: true, cheio: true, max: 1000, ph: 'ex.: estampas grandes, calça muito justa' }, o)))),
+    dobra('car', 'Características',
+      h('p', { class: 'ajuda' }, 'Preencha à mão ou deixe a análise com fotos completar o que estiver vazio.'),
+      h('div', { class: 'campos' },
+        campoTexto('f-car-pele', 'Tom de pele', C, 'pele', Object.assign({ max: 80, ph: 'ex.: morena clara' }, o)),
+        campoSelect('f-car-subtom', 'Subtom', C, 'subtom', [['', 'Não sei'], ...SUBTONS.map(s => [s, s[0].toUpperCase() + s.slice(1)])], o),
+        campoTexto('f-car-cabelo', 'Cabelo', C, 'cabelo', Object.assign({ max: 80, ph: 'ex.: castanho escuro' }, o)),
+        campoTexto('f-car-olhos', 'Olhos', C, 'olhos', Object.assign({ max: 80, ph: 'ex.: castanhos' }, o)),
+        campoSelect('f-car-contraste', 'Contraste', C, 'contraste', [['', 'Não sei'], ...CONTRASTES.map(s => [s, s[0].toUpperCase() + s.slice(1)])], o),
+        campoTexto('f-car-porte', 'Porte físico', C, 'porte', Object.assign({ max: 80, ph: 'ex.: ombros largos, quadril estreito' }, o)))),
+    h('div', { class: 'rodape-form' },
+      h('button', { type: 'submit', class: 'btn btn-pri', id: 'f-salvar' }, 'Salvar ficha'), sujo)
+  );
+
+  const out = [h('h1', { class: 'titulo' }, 'Sua ficha'), medidor(), form, blocoAnalise()];
+  if (fd.analise) out.push(resultadoAnalise(fd.analise));
+  return out;
+}
+async function salvarFicha() {
+  await salvarPerfil('Ficha salva.');
+  render();
+}
+async function salvarPerfil(msg) {
+  const obj = perfilParaSalvar(S.fd);
+  await store.put('profile', obj);
+  S.temPerfil = true;
+  S.fdDirty = false;
+  toast(msg);
+}
+function blocoAnalise() {
+  const sec = h('section', { class: 'bloco', 'aria-labelledby': 'an-titulo' }, h('h2', { class: 'secao', id: 'an-titulo' }, 'Analisar com fotos'));
+  if (!iaOn()) {
+    sec.append(h('p', { class: 'ajuda' }, S.ai.status === 'pending' ? textoIAIndisponivel() : 'Sem a análise por IA, preencha as características à mão na seção acima.'));
+    return sec;
+  }
+  if (S.ai.imagesOk && S.ai.maxImages > 0) {
+    const max = S.ai.maxImages;
+    sec.append(
+      h('p', {}, max === 1 ? 'Envie uma foto do rosto em luz natural, sem filtro.' : 'Envie até ' + max + ' fotos: rosto em luz natural sem filtro, corpo inteiro de frente e de perfil.'),
+      h('p', { class: 'privado' }, 'Suas fotos são usadas só nesta análise e não ficam guardadas.'));
+    if (S.personFotos.length < max) {
+      sec.append(zonaArquivo('f-fotos', 'Escolher fotos', max > 1, adicionarFotosPessoa));
+    }
+    if (S.personFotos.length) {
+      sec.append(h('div', { class: 'miniaturas' }, S.personFotos.map((f, i) => h('div', { class: 'mini' },
+        h('img', { src: f.url, alt: 'Foto ' + (i + 1) }),
+        h('button', { type: 'button', class: 'btn', id: 'f-foto-rm-' + i, onclick: () => removerFotoPessoa(i) }, 'Remover')))));
+    }
+    sec.append(h('p', { class: 'ajuda' }, 'Sem fotos, a análise usa só o que você preencheu e fica menos precisa.'));
+  } else {
+    sec.append(h('p', {}, 'A análise usa os dados que você preencheu na ficha.'));
+  }
+  sec.append(h('div', { class: 'acoes' },
+    h('button', { type: 'button', class: 'btn btn-pri', id: 'f-gerar', disabled: !!S.busy, onclick: act(gerarFicha) }, 'Gerar minha ficha de estilo')));
+  sec.append(...painelIA('ficha'));
+  return sec;
+}
+function adicionarFotosPessoa(fs) {
+  const livre = S.ai.maxImages - S.personFotos.length;
+  for (const f of fs.slice(0, Math.max(0, livre))) S.personFotos.push({ blob: f, url: URL.createObjectURL(f) });
+  if (fs.length > livre) toast('Limite de ' + S.ai.maxImages + ' fotos.');
+  render();
+}
+function removerFotoPessoa(i) {
+  const f = S.personFotos.splice(i, 1)[0];
+  if (f) URL.revokeObjectURL(f.url);
+  render();
+}
+async function gerarFicha() {
+  if (S.busy) return;
+  const dados = perfilParaPrompt(S.fd);
+  const fotos = S.ai.imagesOk ? S.personFotos.slice(0, S.ai.maxImages) : [];
+  let blobs = [];
+  try { blobs = await Promise.all(fotos.map(f => blobParaIA(f.blob))); }
+  catch (e) { S.erros.ficha = MSG_IMAGEM; render(); return; }
+  const prompt = `Você é um consultor de imagem e estilo. Com base nos dados e, se houver, nas fotos da pessoa, monte uma ficha de estilo prática. Dados informados (campos ausentes não foram informados; não invente medidas): ${JSON.stringify(dados)}. Fotos anexas: ${blobs.length}. Se houver fotos: a primeira é do rosto ou a mais próxima disso; use-as para descrever tom de pele, subtom, cor de cabelo, cor dos olhos, nível de contraste entre pele/cabelo/olhos e porte físico aparente. Se não houver fotos, use só o que foi informado e baixe a confiança. Seja específico e direto, em português do Brasil, sem elogios e sem comentar aparência além do necessário para a escolha de roupas. Não comente saúde, peso ideal ou idade. Responda APENAS com um JSON neste formato: {"caracteristicas":{"pele":"","subtom":"quente|frio|neutro|oliva","cabelo":"","olhos":"","contraste":"baixo|médio|alto","porte":""},"resumo":"2 a 3 frases","paleta":[{"nome":"","hex":"#RRGGBB","uso":"onde usar, em até 8 palavras"}],"neutros":[{"nome":"","hex":"#RRGGBB"}],"evitar":[{"nome":"","hex":"#RRGGBB","motivo":""}],"caimento":[{"peca":"tipo de peça","recomendacao":"modelagem, comprimento e tamanho indicados"}],"modelos":[""],"confianca":"baixa|média|alta","faltou":["informação que melhoraria a análise"]}. Paleta com 8 a 10 cores, neutros com 4, evitar com 3 ou 4, caimento com 5 a 7 tipos de peça adequados à preferência de vestir e às ocasiões informadas, modelos com 5 a 8 itens.`;
+  const r = await chamarIA('ficha', prompt, { nivel: 'padrao', imagens: blobs });
+  if (!r) return;
+  const analise = normAnalise(r, agora());
+  if (!analise) { S.erros.ficha = MSG_FALHA_IA; render(); return; }
+  const car = normCaracteristicas(r.caracteristicas);
+  for (const k of CAR_KEYS) if (!String(S.fd.caracteristicas[k] || '').trim() && car[k]) S.fd.caracteristicas[k] = car[k];
+  S.fd.analise = analise;
+  S.fdDirty = true;
+  try { await salvarPerfil('Ficha de estilo gerada e salva.'); }
+  catch (e) { toast(msgErroSalvar(e)); }
+  render();
+  const el = document.getElementById('an-resultado'); if (el) el.scrollIntoView({ block: 'start' });
+}
+function resultadoAnalise(a) {
+  const sec = h('section', { class: 'bloco', id: 'an-resultado', 'aria-labelledby': 'an-res-titulo' },
+    h('div', { class: 'analise-topo' },
+      h('h2', { class: 'secao', id: 'an-res-titulo' }, 'Sua ficha de estilo'),
+      seloConfianca(a.confianca)),
+    a.geradaEm ? h('p', { class: 'data' }, 'Gerada em ' + dataBR(a.geradaEm)) : null,
+    a.resumo ? h('p', {}, a.resumo) : null);
+  if (a.paleta.length) sec.append(h('h3', { class: 'sub' }, 'Cores que te favorecem'),
+    h('div', { class: 'amostras' }, a.paleta.map(c => amostra(c, c.uso ? { cls: 'uso', texto: c.uso } : null))));
+  if (a.neutros.length) sec.append(h('h3', { class: 'sub' }, 'Neutros de base'),
+    h('div', { class: 'amostras' }, a.neutros.map(c => amostra(c))));
+  if (a.evitar.length) sec.append(h('h3', { class: 'sub' }, 'Melhor evitar'),
+    h('div', { class: 'amostras pequenas' }, a.evitar.map(c => amostra(c, c.motivo ? { cls: 'motivo', texto: c.motivo } : null))));
+  if (a.caimento.length) sec.append(h('h3', { class: 'sub' }, 'Caimento e modelagem'),
+    h('ul', { class: 'lista-caimento' }, a.caimento.map(c => h('li', {}, h('b', {}, c.peca), h('span', {}, c.recomendacao)))));
+  if (a.modelos.length) sec.append(h('h3', { class: 'sub' }, 'Modelos que funcionam'),
+    h('ul', { class: 'lista' }, a.modelos.map(m => h('li', {}, m))));
+  if (a.faltou.length) sec.append(h('h3', { class: 'sub' }, 'Para melhorar esta análise'),
+    h('ul', { class: 'lista' }, a.faltou.map(m => h('li', {}, m))));
+  return sec;
+}
+
+/* ---------- Tela: Peças ---------- */
+function telaPecas() {
+  const f = S.pecaFiltro;
+  const out = [h('div', { class: 'topo-linha' },
+    h('h1', { class: 'titulo' }, 'Suas peças'),
+    S.items.length ? h('button', { type: 'button', class: 'btn btn-pri', id: 'p-add', onclick: () => abrirFolha(null) }, 'Adicionar peça') : null)];
+  if (!S.items.length) {
+    out.push(h('div', { class: 'vazio' },
+      h('p', {}, 'Cadastre as roupas que você tem para montar looks com elas.'),
+      h('p', { class: 'ajuda' }, 'Fotografe a peça esticada, em fundo liso.'),
+      h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'btn btn-pri', id: 'p-add-vazio', onclick: () => abrirFolha(null) }, 'Adicionar peça'))));
+    return out;
+  }
+  const nTenho = S.items.filter(i => i.data.status === 'tenho').length;
+  const nDesejo = S.items.length - nTenho;
+  const segBtn = (st, rot, n) => h('button', {
+    type: 'button', id: 'p-fil-' + st, 'aria-pressed': f.status === st ? 'true' : 'false',
+    onclick: () => { f.status = st; render(); }
+  }, rot + ' (' + n + ')');
+  out.push(h('div', { class: 'filtros' },
+    h('div', { class: 'segmento', role: 'group', 'aria-label': 'Mostrar' }, segBtn('tenho', 'Tenho', nTenho), segBtn('desejo', 'Lista de desejos', nDesejo)),
+    h('label', { for: 'p-fil-cat', class: 'sr' }, 'Categoria'),
+    h('select', { id: 'p-fil-cat', name: 'p-fil-cat', value: f.cat, onchange: e => { f.cat = e.target.value; render(); } },
+      h('option', { value: '' }, 'Todas as categorias'), CATEGORIAS.map(c => h('option', { value: c }, c)))));
+  const lista = S.items.filter(i => i.data.status === f.status && (!f.cat || i.data.categoria === f.cat));
+  if (!lista.length) {
+    out.push(h('div', { class: 'vazio' }, h('p', {}, f.status === 'desejo' ? 'Nenhuma peça na lista de desejos com este filtro.' : 'Nenhuma peça com este filtro.')));
+  } else {
+    out.push(h('div', { class: 'grade' }, lista.map(cartaoPeca)));
+  }
+  return out;
+}
+function cartaoPeca(it) {
+  const d = it.data;
+  const foto = d.foto
+    ? h('div', { class: 'foto-peca' }, h('img', { src: d.foto, alt: '', loading: 'lazy' }))
+    : h('div', { class: 'foto-peca sem-foto', style: { backgroundColor: colorOf(d.cores[0] && d.cores[0].hex) } }, h('span', {}, 'Sem foto'));
+  return h('button', { type: 'button', class: 'etiqueta', id: 'card-' + it.id, onclick: () => abrirFolha(it) },
+    foto,
+    h('span', { class: 'etiqueta-info' },
+      h('span', { class: 'etiqueta-nome' }, d.nome),
+      h('span', { class: 'etiqueta-meta' },
+        h('span', { class: 'bolinhas', role: 'img', 'aria-label': 'Cores: ' + (d.cores.map(c => c.nome || c.hex).join(', ') || 'não informadas') },
+          d.cores.map(c => h('span', { class: 'bolinha', style: { backgroundColor: colorOf(c.hex) } }))),
+        h('span', {}, fmtForm(d.formalidade))),
+      d.status === 'desejo' ? h('span', {}, h('span', { class: 'marca-desejo' }, 'Desejo')) : null));
+}
+
+/* ---------- Folha de edição de peça ---------- */
+function abrirFolha(it) {
+  const d = it ? it.data : null;
+  S.sheet = {
+    id: it ? it.id : null,
+    status: d ? d.status : S.pecaFiltro.status,
+    nome: d ? d.nome : '',
+    categoria: d ? d.categoria : '',
+    cores: d ? clone(d.cores) : [],
+    estampa: d ? d.estampa : '',
+    formalidade: d ? d.formalidade : 'casual',
+    estacao: d ? d.estacao : '',
+    observacao: d ? d.observacao : '',
+    foto: d ? d.foto : '',
+    link: d && d.link ? d.link : ''
+  };
+  S.sheetFile = null;
+  S.confirmarPeca = false;
+  delete S.erros.peca;
+  mostrarFolha();
+}
+function mostrarFolha() {
+  const dlg = $('#folha');
+  renderFolha();
+  if (!dlg.open) {
+    try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+  }
+  const nome = document.getElementById('i-nome'); if (nome && !S.sheet.id) nome.focus();
+}
+function fecharFolha() {
+  const dlg = $('#folha');
+  if (dlg.open) dlg.close();
+  else limparFolha();
+}
+function limparFolha() {
+  if (S.busy && S.busy.chave === 'peca') S.busy.ctrl.abort();
+  S.sheet = null; S.sheetFile = null; S.confirmarPeca = false;
+  $('#folha').replaceChildren();
+}
+function renderFolha() {
+  const d = S.sheet; if (!d) return;
+  const dlg = $('#folha');
+  const focoId = document.activeElement && document.activeElement.id;
+  const fotoArea = d.foto
+    ? h('div', { class: 'foto-edicao' },
+        h('img', { src: d.foto, alt: 'Foto da peça' }),
+        h('div', { class: 'acoes' },
+          h('label', { class: 'btn', for: 'i-foto' }, 'Trocar foto'),
+          h('input', { type: 'file', id: 'i-foto', name: 'i-foto', accept: 'image/*', class: 'sr', onchange: act(e => { const fs = arquivosDeImagem(e.target.files); e.target.value = ''; return escolherFotoPeca(fs); }) }),
+          h('button', { type: 'button', class: 'btn', id: 'i-foto-remover', onclick: () => { d.foto = ''; S.sheetFile = null; renderFolha(); } }, 'Remover foto')))
+    : h('div', {}, zonaArquivo('i-foto', 'Escolher foto (opcional)', false, escolherFotoPeca), h('p', { class: 'ajuda' }, 'Fotografe a peça esticada, em fundo liso.'));
+
+  const iaBloco = [];
+  if (iaOn() && S.ai.imagesOk && d.foto) {
+    iaBloco.push(h('div', { class: 'acoes' },
+      h('button', { type: 'button', class: 'btn', id: 'i-ia', disabled: !!S.busy, onclick: act(preencherPelaFoto) }, 'Preencher pela foto')));
+    iaBloco.push(...painelIA('peca'));
+  }
+
+  const cores = h('div', {},
+    h('span', { class: 'rotulo' }, 'Cores'),
+    d.cores.map((c, i) => h('div', { class: 'cor-linha' },
+      h('label', { for: 'i-cor-' + i, class: 'sr' }, 'Cor ' + (i + 1)),
+      h('input', { type: 'color', id: 'i-cor-' + i, name: 'i-cor-' + i, value: colorOf(c.hex).toLowerCase(), oninput: e => { c.hex = hexOk(e.target.value); } }),
+      h('label', { for: 'i-cor-nome-' + i, class: 'sr' }, 'Nome da cor ' + (i + 1)),
+      h('input', { type: 'text', id: 'i-cor-nome-' + i, name: 'i-cor-nome-' + i, value: c.nome, maxlength: 40, placeholder: 'Nome da cor', autocomplete: 'off', oninput: e => { c.nome = e.target.value; } }),
+      h('button', { type: 'button', class: 'btn', id: 'i-cor-rm-' + i, 'aria-label': 'Remover cor ' + (i + 1), onclick: () => { d.cores.splice(i, 1); renderFolha(); } }, 'Remover'))),
+    d.cores.length < 3 ? h('div', { class: 'acoes' },
+      h('button', { type: 'button', class: 'btn', id: 'i-cor-add', onclick: () => { d.cores.push({ nome: '', hex: CINZA }); renderFolha(); const el = document.getElementById('i-cor-nome-' + (d.cores.length - 1)); if (el) el.focus(); } }, 'Adicionar cor')) : null);
+
+  const rodape = S.confirmarPeca
+    ? h('div', { class: 'folha-rodape' },
+        h('p', { class: 'confirma' }, 'Excluir esta peça? Ela também sai dos looks em que aparece.'),
+        h('button', { type: 'button', class: 'btn btn-perigo-cheio', id: 'i-excluir-sim', onclick: act(() => excluirPeca(d.id)) }, 'Excluir peça'),
+        h('button', { type: 'button', class: 'btn', id: 'i-excluir-nao', onclick: () => { S.confirmarPeca = false; renderFolha(); } }, 'Cancelar'))
+    : h('div', { class: 'folha-rodape' },
+        h('button', { type: 'submit', class: 'btn btn-pri', id: 'i-salvar' }, 'Salvar peça'),
+        h('span', { class: 'espaco' }),
+        d.id ? h('button', { type: 'button', class: 'btn btn-perigo', id: 'i-excluir', onclick: () => { S.confirmarPeca = true; renderFolha(); const el = document.getElementById('i-excluir-nao'); if (el) el.focus(); } }, 'Excluir') : null);
+
+  const form = h('form', { id: 'i-form', method: 'dialog', novalidate: true, onsubmit: act(e => { e.preventDefault(); return salvarPeca(); }) },
+    h('div', { class: 'folha-topo' },
+      h('h2', { class: 'secao', id: 'folha-titulo' }, d.id ? 'Editar peça' : 'Nova peça'),
+      h('button', { type: 'button', class: 'btn btn-texto', id: 'i-fechar', onclick: fecharFolha }, 'Fechar')),
+    h('div', { class: 'folha-corpo' },
+      fotoArea,
+      ehHttps(d.link) ? h('div', { class: 'acoes' }, linkLoja(d.link, 'i-link')) : null,
+      S.erros.pecaFoto ? h('p', { class: 'erro', role: 'alert' }, S.erros.pecaFoto) : null,
+      iaBloco,
+      h('div', { class: 'campos' },
+        campoTexto('i-nome', 'Nome', d, 'nome', { cheio: true, max: 80, ph: 'ex.: Camisa de linho azul-clara' }),
+        campoSelect('i-categoria', 'Categoria', d, 'categoria', [['', 'Escolha'], ...CATEGORIAS.map(c => [c, c])]),
+        campoSelect('i-status', 'Onde fica', d, 'status', [['tenho', 'Tenho'], ['desejo', 'Lista de desejos']]),
+        h('div', { class: 'campo cheio' }, cores),
+        campoSelect('i-estampa', 'Estampa', d, 'estampa', [['', 'Não informada'], ...ESTAMPAS.map(s => [s, s[0].toUpperCase() + s.slice(1)])]),
+        campoSelect('i-formalidade', 'Formalidade', d, 'formalidade', FORMALIDADES),
+        campoSelect('i-estacao', 'Estação', d, 'estacao', [['', 'Não informada'], ...ESTACOES.map(s => [s, s[0].toUpperCase() + s.slice(1)])]),
+        campoTexto('i-obs', 'Observação', d, 'observacao', { area: true, cheio: true, max: 500, ph: 'ex.: tecido amassa fácil, comprar cinto marrom' }))),
+    rodape);
+  dlg.replaceChildren(form);
+  if (focoId) { const el = document.getElementById(focoId); if (el && el !== document.activeElement && dlg.contains(el)) el.focus({ preventScroll: true }); }
+}
+async function escolherFotoPeca(fs) {
+  const f = fs[0]; if (!f || !S.sheet) return;
+  delete S.erros.pecaFoto;
+  try {
+    const url = await miniaturaDataURL(f);
+    if (!S.sheet) return;
+    S.sheet.foto = url; S.sheetFile = f;
+  } catch (e) {
+    S.erros.pecaFoto = MSG_IMAGEM;
+  }
+  renderFolha();
+}
+async function preencherPelaFoto() {
+  const d = S.sheet; if (!d || !d.foto || S.busy) return;
+  let blob;
+  try { blob = await blobParaIA(S.sheetFile || d.foto); }
+  catch (e) { S.erros.peca = MSG_IMAGEM; renderFolha(); return; }
+  const prompt = `Esta é a foto de uma peça de roupa, calçado ou acessório. Descreva só a peça principal. Responda APENAS com JSON: {"nome":"nome curto, ex.: Camisa de linho azul-clara","categoria":"uma de: ${CATEGORIAS.join(', ')}","cores":[{"nome":"","hex":"#RRGGBB"}],"estampa":"lisa|listrada|xadrez|estampada|outra","formalidade":"casual|esporte_fino|social","estacao":"calor|frio|meia-estação|qualquer"}. No máximo 3 cores, da mais presente para a menos.`;
+  const r = await chamarIA('peca', prompt, { imagens: [blob], nivel: 'rapido' });
+  if (!r || S.sheet !== d) return;
+  const nome = str(r.nome, 80);
+  if (nome) d.nome = nome;
+  if (CATEGORIAS.includes(r.categoria)) d.categoria = r.categoria;
+  const cores = arr(r.cores).map(c => ({ nome: str(c && c.nome, 40), hex: hexOk(c && c.hex) || CINZA })).filter(c => c.nome).slice(0, 3);
+  if (cores.length) d.cores = cores;
+  if (ESTAMPAS.includes(r.estampa)) d.estampa = r.estampa;
+  if (FORMALIDADES.some(f => f[0] === r.formalidade)) d.formalidade = r.formalidade;
+  if (ESTACOES.includes(r.estacao)) d.estacao = r.estacao;
+  if (!nome && !cores.length) S.erros.peca = MSG_FALHA_IA;
+  else toast('Campos preenchidos. Confira e salve.');
+  renderFolha();
+}
+async function salvarPeca() {
+  const d = S.sheet; if (!d) return;
+  const id = d.id || ('item_' + rid());
+  const antes = itemPorId(id);
+  const nome = d.nome.trim() || (d.categoria ? d.categoria : '');
+  const obj = normItem(Object.assign({}, d, { nome, criadoEm: antes ? antes.data.criadoEm : agora() }));
+  await store.put(id, obj);
+  upsert(S.items, id, obj);
+  S.pecaFiltro.status = obj.status;
+  fecharFolha();
+  toast('Peça salva.');
+  render();
+}
+async function excluirPeca(id) {
+  if (!id) return;
+  await store.remove(id);
+  S.items = S.items.filter(i => i.id !== id);
+  for (const lk of S.looks.slice()) {
+    if (!lk.data.itemIds.includes(id)) continue;
+    const ids = lk.data.itemIds.filter(x => x !== id);
+    if (ids.length < 2) {
+      await store.remove(lk.id);
+      S.looks = S.looks.filter(l => l.id !== lk.id);
+    } else {
+      const data = Object.assign({}, lk.data, { itemIds: ids });
+      await store.put(lk.id, data);
+      upsert(S.looks, lk.id, data);
+    }
+  }
+  if (S.lk.sugestoes) {
+    S.lk.sugestoes.looks = S.lk.sugestoes.looks.map(l => Object.assign({}, l, { itemIds: l.itemIds.filter(x => x !== id) })).filter(l => l.itemIds.length >= 2);
+  }
+  S.lk.manual.ids = S.lk.manual.ids.filter(x => x !== id);
+  fecharFolha();
+  toast('Peça excluída.');
+  render();
+}
+
+/* ---------- Tela: Looks ---------- */
+function ocasioesDisponiveis() { return uniqSlug([...S.fd.ocasioes, ...OCASIOES]); }
+function telaLooks() {
+  const L = S.lk;
+  const ocs = ocasioesDisponiveis();
+  if (!L.ocasiao || !ocs.includes(L.ocasiao)) L.ocasiao = ocs[0];
+  const out = [h('h1', { class: 'titulo' }, 'Looks')];
+
+  const sug = h('section', { class: 'bloco', 'aria-labelledby': 'lk-sug-titulo' }, h('h2', { class: 'secao', id: 'lk-sug-titulo' }, 'Montar looks'));
+  if (!iaOn()) {
+    sug.append(h('p', { class: 'ajuda' }, S.ai.status === 'pending' ? textoIAIndisponivel() : 'Sem a análise por IA, monte seus looks à mão logo abaixo.'));
+  } else {
+    const pool = S.items.filter(i => i.data.status === 'tenho' || (L.desejo && i.data.status === 'desejo'));
+    sug.append(
+      h('p', { class: 'rotulo', id: 'lk-oc-rotulo' }, 'Para qual ocasião?'),
+      h('div', { class: 'chips', role: 'group', 'aria-labelledby': 'lk-oc-rotulo' }, ocs.map(oc => h('button', {
+        type: 'button', class: 'chip', id: 'lk-chip-' + slug(oc), 'aria-pressed': L.ocasiao === oc ? 'true' : 'false',
+        onclick: () => { L.ocasiao = oc; render(); }
+      }, oc))),
+      h('label', { class: 'check', for: 'lk-desejo' },
+        h('input', { type: 'checkbox', id: 'lk-desejo', name: 'lk-desejo', checked: L.desejo, onchange: e => { L.desejo = e.target.checked; render(); } }),
+        'Incluir peças da lista de desejos'));
+    if (pool.length < 3) {
+      sug.append(h('p', { class: 'ajuda' }, 'Cadastre pelo menos 3 peças para receber sugestões. Agora há ' + pool.length + '.'),
+        h('div', { class: 'acoes' }, h('a', { class: 'btn', href: '#pecas', id: 'lk-ir-pecas' }, 'Ir para Peças')));
+    } else {
+      sug.append(h('div', { class: 'acoes' },
+        h('button', { type: 'button', class: 'btn btn-pri', id: 'lk-sugerir', disabled: !!S.busy, onclick: act(sugerirLooks) }, 'Sugerir looks')));
+    }
+    sug.append(...painelIA('looks'));
+  }
+  out.push(sug);
+
+  if (L.sugestoes && (L.sugestoes.looks.length || L.sugestoes.faltando.length)) {
+    const sg = h('section', { 'aria-labelledby': 'lk-res-titulo' }, h('h2', { class: 'secao', id: 'lk-res-titulo' }, 'Sugestões para ' + L.sugestoes.ocasiao));
+    sg.append(h('div', { class: 'colunas-looks' }, L.sugestoes.looks.map((lk, i) => h('article', { class: 'look' },
+      colagem(lk.itemIds),
+      h('p', { class: 'look-titulo' }, lk.titulo),
+      lk.porque ? h('p', { class: 'porque' }, lk.porque) : null,
+      h('div', { class: 'acoes' },
+        h('button', { type: 'button', class: 'btn btn-pri', id: 'sg-salvar-' + i, onclick: act(() => salvarSugestao(i)) }, 'Salvar'),
+        h('button', { type: 'button', class: 'btn', id: 'sg-descartar-' + i, onclick: () => { L.sugestoes.looks.splice(i, 1); render(); } }, 'Descartar'))))));
+    if (L.sugestoes.faltando.length) {
+      sg.append(h('div', { class: 'bloco' }, h('h3', { class: 'sub', style: { marginTop: '0' } }, 'Valeria ter'),
+        h('ul', { class: 'lista' }, L.sugestoes.faltando.map(f => h('li', {}, f)))));
+    }
+    out.push(sg);
+  }
+
+  out.push(blocoManual());
+  out.push(listaLooks());
+  return out;
+}
+async function sugerirLooks() {
+  const L = S.lk;
+  if (S.busy) return;
+  const pool = S.items.filter(i => i.data.status === 'tenho' || (L.desejo && i.data.status === 'desejo'));
+  if (pool.length < 3) return;
+  const ocasiao = L.ocasiao;
+  const lista = pool.slice(0, 150).map(i => ({
+    id: i.id, nome: i.data.nome, categoria: i.data.categoria,
+    cores: i.data.cores.map(c => c.nome || c.hex).filter(Boolean),
+    estampa: i.data.estampa, formalidade: i.data.formalidade, estacao: i.data.estacao, status: i.data.status
+  }));
+  const a = S.fd.analise;
+  const perfil = {
+    vestir: S.fd.vestir || 'não informado',
+    resumo: a ? a.resumo : '',
+    paleta: a ? a.paleta.map(c => c.nome) : [],
+    evitar: a ? a.evitar.map(c => c.nome) : [],
+    caimento: a ? a.caimento : [],
+    gosta: S.fd.gosta, evita: S.fd.evita
+  };
+  const prompt = `Você é um consultor de estilo. Monte de 3 a 5 looks para a ocasião: ${ocasiao}. Use SOMENTE peças desta lista, pelos ids: ${JSON.stringify(lista)}. Perfil da pessoa: ${JSON.stringify(perfil)}. Cada look precisa fazer sentido completo com o que existe (parte de cima, parte de baixo ou peça única, e calçado se houver na lista); não repita o mesmo conjunto. Se faltar um tipo de peça para fechar bons looks, diga em 'faltando'. Responda APENAS com JSON: {"looks":[{"titulo":"","itemIds":[""],"porque":"1 frase"}],"faltando":["peça que valeria ter"]}.`;
+  const r = await chamarIA('looks', prompt, { semCache: true, nivel: 'padrao' });
+  if (!r) return;
+  const validos = new Set(pool.map(i => i.id));
+  const looks = arr(r.looks).map(l => ({
+    titulo: str(l && l.titulo, 80) || 'Look',
+    itemIds: uniq(arr(l && l.itemIds).filter(x => typeof x === 'string' && validos.has(x))).slice(0, 8),
+    porque: str(l && l.porque, 300)
+  })).filter(l => l.itemIds.length >= 2).slice(0, 5);
+  const faltando = arr(r.faltando).map(s => str(s, 120)).filter(Boolean).slice(0, 6);
+  if (!looks.length && !faltando.length) { S.erros.looks = MSG_FALHA_IA; render(); return; }
+  if (!looks.length) S.erros.looks = 'Não deu para fechar looks com essas peças. Veja o que valeria ter.';
+  L.sugestoes = { ocasiao, looks, faltando };
+  render();
+  const el = document.getElementById('lk-res-titulo'); if (el) el.scrollIntoView({ block: 'start' });
+}
+async function salvarSugestao(i) {
+  const L = S.lk;
+  const s = L.sugestoes && L.sugestoes.looks[i]; if (!s) return;
+  const id = 'look_' + rid();
+  const obj = normLook({ tipo: 'look', titulo: s.titulo, ocasiao: L.sugestoes.ocasiao, itemIds: s.itemIds, porque: s.porque, criadoEm: agora(), origem: 'ia' });
+  await store.put(id, obj);
+  S.looks.unshift({ id, data: obj });
+  L.sugestoes.looks.splice(i, 1);
+  toast('Look salvo.');
+  render();
+}
+function blocoManual() {
+  const M = S.lk.manual;
+  const sec = h('section', { class: 'bloco', 'aria-labelledby': 'lm-titulo-sec' }, h('h2', { class: 'secao', id: 'lm-titulo-sec' }, 'Montar à mão'));
+  if (!M.aberto) {
+    sec.append(h('p', { class: 'ajuda' }, 'Escolha as peças e dê um nome ao look.'),
+      h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'btn', id: 'lm-abrir', disabled: S.items.length < 2, onclick: () => { M.aberto = true; render(); } }, 'Montar à mão')));
+    if (S.items.length < 2) sec.append(h('p', { class: 'ajuda' }, 'Cadastre pelo menos 2 peças para montar um look.'));
+    return sec;
+  }
+  const ocs = ocasioesDisponiveis();
+  if (!M.ocasiao) M.ocasiao = S.lk.ocasiao || ocs[0];
+  const form = h('form', { id: 'lm-form', novalidate: true, onsubmit: act(e => { e.preventDefault(); return salvarManual(); }) },
+    h('div', { class: 'campos' },
+      campoTexto('lm-titulo', 'Nome do look', M, 'titulo', { max: 80, ph: 'ex.: Jantar de sexta' }),
+      campoSelect('lm-ocasiao', 'Ocasião', M, 'ocasiao', ocs.map(o => [o, o]))),
+    h('p', { class: 'rotulo', id: 'lm-pecas-rotulo', style: { marginTop: '14px' } }, 'Peças (' + M.ids.length + ' escolhidas)'),
+    h('div', { class: 'seletor', role: 'group', 'aria-labelledby': 'lm-pecas-rotulo' }, S.items.map(it => {
+      const on = M.ids.includes(it.id);
+      return h('button', {
+        type: 'button', class: 'opcao-peca', id: 'lm-p-' + it.id, 'aria-pressed': on ? 'true' : 'false',
+        onclick: () => { if (on) M.ids = M.ids.filter(x => x !== it.id); else M.ids.push(it.id); render(); }
+      }, ladrilho(it), h('span', { class: 'nome' }, it.data.nome));
+    })),
+    S.erros.manual ? h('p', { class: 'erro', role: 'alert' }, S.erros.manual) : null,
+    h('div', { class: 'acoes' },
+      h('button', { type: 'submit', class: 'btn btn-pri', id: 'lm-salvar' }, 'Salvar look'),
+      h('button', { type: 'button', class: 'btn', id: 'lm-cancelar', onclick: () => { S.lk.manual = { aberto: false, titulo: '', ocasiao: '', ids: [] }; delete S.erros.manual; render(); } }, 'Cancelar')));
+  sec.append(form);
+  return sec;
+}
+async function salvarManual() {
+  const M = S.lk.manual;
+  const ids = M.ids.filter(itemPorId);
+  if (ids.length < 2) { S.erros.manual = 'Escolha pelo menos 2 peças.'; render(); return; }
+  delete S.erros.manual;
+  const id = 'look_' + rid();
+  const obj = normLook({ tipo: 'look', titulo: M.titulo.trim() || ('Look para ' + M.ocasiao), ocasiao: M.ocasiao, itemIds: ids, criadoEm: agora(), origem: 'manual' });
+  await store.put(id, obj);
+  S.looks.unshift({ id, data: obj });
+  S.lk.manual = { aberto: false, titulo: '', ocasiao: '', ids: [] };
+  toast('Look salvo.');
+  render();
+}
+function listaLooks() {
+  const L = S.lk;
+  const sec = h('section', { 'aria-labelledby': 'lk-salvos-titulo' }, h('h2', { class: 'secao', id: 'lk-salvos-titulo' }, 'Looks salvos'));
+  if (!S.looks.length) { sec.append(h('div', { class: 'vazio' }, h('p', {}, 'Nenhum look salvo ainda.'))); return sec; }
+  const ocs = uniq(S.looks.map(l => l.data.ocasiao).filter(Boolean));
+  if (L.filtro && !ocs.includes(L.filtro)) L.filtro = '';
+  sec.append(h('div', { class: 'filtros' },
+    h('label', { for: 'lk-fil', class: 'sr' }, 'Filtrar por ocasião'),
+    h('select', { id: 'lk-fil', name: 'lk-fil', value: L.filtro, onchange: e => { L.filtro = e.target.value; render(); } },
+      h('option', { value: '' }, 'Todas as ocasiões'), ocs.map(o => h('option', { value: o }, o)))));
+  const lista = S.looks.filter(l => !L.filtro || l.data.ocasiao === L.filtro);
+  sec.append(h('div', { class: 'colunas-looks' }, lista.map(l => {
+    const d = l.data;
+    const confirmando = L.confirmar === l.id;
+    return h('article', { class: 'look' },
+      colagem(d.itemIds),
+      h('p', { class: 'look-titulo' }, d.titulo),
+      h('p', { class: 'look-meta' }, [d.ocasiao, d.origem === 'ia' ? 'Sugerido pela IA' : 'Montado à mão'].filter(Boolean).join(' · ')),
+      d.porque ? h('p', { class: 'porque' }, d.porque) : null,
+      confirmando
+        ? h('div', { class: 'acoes' }, h('span', {}, 'Excluir este look?'),
+            h('button', { type: 'button', class: 'btn btn-perigo-cheio', id: 'lk-del-sim-' + l.id, onclick: act(() => excluirLook(l.id)) }, 'Excluir'),
+            h('button', { type: 'button', class: 'btn', id: 'lk-del-nao-' + l.id, onclick: () => { L.confirmar = ''; render(); } }, 'Cancelar'))
+        : h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'btn btn-perigo', id: 'lk-del-' + l.id, onclick: () => { L.confirmar = l.id; render(); const el = document.getElementById('lk-del-nao-' + l.id); if (el) el.focus(); } }, 'Excluir')));
+  })));
+  return sec;
+}
+async function excluirLook(id) {
+  await store.remove(id);
+  S.looks = S.looks.filter(l => l.id !== id);
+  S.lk.confirmar = '';
+  toast('Look excluído.');
+  render();
+}
+
+/* ---------- Tela: Avaliar ---------- */
+function telaAvaliar() {
+  const A = S.av;
+  const out = [h('h1', { class: 'titulo' }, 'Avaliar uma compra')];
+  if (!ia.aceitaLinks) {
+    out.push(h('p', { class: 'fixo' }, 'Dentro do Claude o app não abre sites. Use o print do produto ou ',
+      h('a', { href: SITE_URL, target: '_blank', rel: 'noopener noreferrer', id: 'av-site' }, 'abra a versão do site'), '.'));
+  }
+  if (!S.fd.analise) {
+    out.push(h('div', { class: 'aviso' }, h('div', {},
+      h('p', {}, 'Sua ficha ainda não tem a análise de estilo, então a avaliação fica genérica.'),
+      h('div', { class: 'aviso-acoes' }, h('a', { class: 'btn', href: '#ficha', id: 'av-ir-ficha' }, 'Ir para a Ficha')))));
+  }
+  if (!iaOn()) {
+    out.push(h('p', { class: 'ajuda' }, textoIAIndisponivel()));
+    return out;
+  }
+  if (ia.aceitaLinks) {
+    out.push(h('form', { id: 'av-link-form', class: 'bloco', novalidate: true, onsubmit: act(e => { e.preventDefault(); return analisarLink(); }) },
+      h('div', { class: 'campo' },
+        h('label', { for: 'av-link' }, 'Link do produto ou da loja'),
+        h('input', {
+          type: 'url', id: 'av-link', name: 'av-link', inputmode: 'url', autocomplete: 'off', spellcheck: 'false',
+          maxlength: 2000, placeholder: 'https://', value: A.link, 'aria-describedby': 'av-link-ajuda',
+          oninput: e => { A.link = e.target.value; }
+        }),
+        h('p', { class: 'ajuda', id: 'av-link-ajuda' }, 'Link de um produto para avaliar, ou de uma página da loja para garimpar o que mais combina com você.')),
+      h('div', { class: 'acoes' },
+        h('button', { type: 'submit', class: 'btn btn-pri', id: 'av-link-analisar', disabled: !!S.busy }, 'Analisar link')),
+      ...painelIA('link')));
+  }
+  const form = h('form', { id: 'av-form', class: 'bloco', novalidate: true, onsubmit: act(e => { e.preventDefault(); return avaliar(); }) });
+  if (ia.aceitaLinks) form.append(h('h2', { class: 'ou', id: 'av-print-titulo' }, 'Ou envie o print do produto'));
+  if (S.ai.imagesOk) {
+    if (A.url) {
+      form.append(h('div', { class: 'preview-produto' },
+        h('img', { src: A.url, alt: 'Produto enviado' }),
+        h('div', { class: 'acoes', style: { marginTop: '0' } },
+          h('button', { type: 'button', class: 'btn', id: 'av-foto-remover', onclick: () => { limparFotoAvaliar(); render(); } }, 'Remover imagem'))));
+    } else {
+      form.append(zonaArquivo('av-foto', 'Enviar foto ou print', false, escolherFotoAvaliar));
+    }
+  }
+  form.append(h('div', { class: 'campos' },
+    campoTexto('av-desc', 'Descrição do produto', A, 'desc', { area: true, cheio: true, max: 2000, ph: 'Cole o nome, o tecido, os tamanhos disponíveis e o preço.' })));
+  form.append(h('div', { class: 'acoes' },
+    h('button', { type: 'submit', class: 'btn btn-pri', id: 'av-avaliar', disabled: !!S.busy }, 'Vale a pena para mim?')));
+  form.append(...painelIA('avaliar'));
+  out.push(form);
+  if (A.pagina) out.push(cartaoLoja(A.pagina));
+  if (A.resultado) out.push(resultadoAvaliacao(A.resultado));
+  if (A.garimpo) out.push(blocoGarimpo(A.garimpo));
+  return out;
+}
+function escolherFotoAvaliar(fs) {
+  const f = fs[0]; if (!f) return;
+  limparFotoAvaliar();
+  S.av.file = f; S.av.url = URL.createObjectURL(f);
+  render();
+}
+function limparFotoAvaliar() {
+  if (S.av.url) URL.revokeObjectURL(S.av.url);
+  S.av.file = null; S.av.url = '';
+}
+function perfilAvaliacao() {
+  const a = S.fd.analise;
+  const pp = perfilParaPrompt(S.fd);
+  return {
+    vestir: S.fd.vestir || undefined,
+    caracteristicas: pp.caracteristicas,
+    resumo: a ? a.resumo : undefined,
+    paleta: a ? a.paleta.map(c => ({ nome: c.nome, hex: c.hex })) : undefined,
+    evitar: a ? a.evitar.map(c => c.nome) : undefined,
+    caimento: a ? a.caimento : undefined,
+    tamanhos: pp.tamanhos,
+    medidas_cm: pp.medidas_cm,
+    altura_cm: numero(S.fd.altura_cm),
+    ocasioes: S.fd.ocasioes.length ? S.fd.ocasioes : undefined
+  };
+}
+function pecasTenho() {
+  return S.items.filter(i => i.data.status === 'tenho').slice(0, 150).map(i => ({
+    id: i.id, nome: i.data.nome, categoria: i.data.categoria, cores: i.data.cores.map(c => c.nome || c.hex).filter(Boolean), formalidade: i.data.formalidade
+  }));
+}
+function promptAvaliacao(perfil, tenho, produtoTxt, extra) {
+  return `Você é um consultor de estilo avaliando uma possível compra. Perfil: ${JSON.stringify(perfil)}. Peças que a pessoa já tem: ${JSON.stringify(tenho)}. Produto: ${produtoTxt}. Avalie com franqueza. Responda APENAS com JSON: {"nome":"nome curto do produto","categoria":"uma de: ${CATEGORIAS.join(', ')}","cores":[{"nome":"","hex":"#RRGGBB"}],"nota":0 a 10,"veredito":"comprar|pensar|deixar","cor":"como a cor conversa com a paleta, 1 frase","caimento":"o que observar no corte e que tamanho pedir, 1 a 2 frases","combinaCom":["ids de peças que a pessoa já tem"],"ressalvas":[""],"jaTemParecido":"id de peça parecida ou vazio"}.${extra || ''}`;
+}
+function normResultado(r, tenhoIds) {
+  if (!r || typeof r !== 'object') return null;
+  const notaN = Number(r.nota);
+  const res = {
+    nome: str(r.nome, 80),
+    categoria: CATEGORIAS.includes(r.categoria) ? r.categoria : 'Outros',
+    cores: normCores(r.cores),
+    nota: Number.isFinite(notaN) ? Math.max(0, Math.min(10, Math.round(notaN * 10) / 10)) : null,
+    veredito: ['comprar', 'pensar', 'deixar'].includes(r.veredito) ? r.veredito : '',
+    cor: str(r.cor, 300),
+    caimento: str(r.caimento, 400),
+    combinaCom: uniq(arr(r.combinaCom).filter(x => typeof x === 'string' && tenhoIds.has(x))).slice(0, 12),
+    ressalvas: arr(r.ressalvas).map(s => str(s, 200)).filter(Boolean).slice(0, 6),
+    jaTemParecido: typeof r.jaTemParecido === 'string' && tenhoIds.has(r.jaTemParecido) ? r.jaTemParecido : '',
+    preco: '', link: '', imagem: ''
+  };
+  if (!res.veredito && res.nota === null) return null;
+  if (!res.veredito) res.veredito = res.nota >= 7 ? 'comprar' : res.nota >= 5 ? 'pensar' : 'deixar';
+  return res;
+}
+async function avaliar() {
+  const A = S.av;
+  if (S.busy) return;
+  const usarFoto = S.ai.imagesOk && A.file;
+  if (!usarFoto && !A.desc.trim()) { S.erros.avaliar = 'Envie uma foto ou escreva a descrição do produto.'; render(); return; }
+  let blob = null;
+  if (usarFoto) {
+    try { blob = await blobParaIA(A.file); }
+    catch (e) { S.erros.avaliar = MSG_IMAGEM; render(); return; }
+  }
+  const perfil = perfilAvaliacao();
+  const tenho = pecasTenho();
+  const desc = A.desc.trim().slice(0, 2000);
+  const prompt = promptAvaliacao(perfil, tenho, `${desc ? 'descrição digitada: ' + JSON.stringify(desc) : 'sem descrição digitada'}${blob ? ' e a imagem anexa' : ''}`);
+  const r = await chamarIA('avaliar', prompt, { nivel: 'padrao', imagens: blob ? [blob] : [] });
+  if (!r) return;
+  const res = normResultado(r, new Set(tenho.map(t => t.id)));
+  if (!res) { S.erros.avaliar = MSG_FALHA_IA; render(); return; }
+  A.resultado = res;
+  A.pagina = null;
+  A.guardado = false;
+  render();
+  const el = document.getElementById('av-res-titulo'); if (el) el.scrollIntoView({ block: 'start' });
+}
+
+/* ---------- Avaliar: link e garimpo ---------- */
+function normalizarLink(v) {
+  let s = String(v || '').trim();
+  if (!s) return '';
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s.replace(/^\/+/, '');
+  if (!/^https?:\/\//i.test(s)) return '';
+  try {
+    const u = new URL(s);
+    if (!u.hostname || (!u.hostname.includes('.') && u.hostname !== 'localhost')) return '';
+    return u.href;
+  } catch (e) { return ''; }
+}
+function normProdutoLoja(p) {
+  p = p && typeof p === 'object' ? p : {};
+  return { nome: str(p.nome, 160), url: urlOk(p.url), imagem: urlOk(p.imagem), preco: str(p.preco, 40) };
+}
+function normPagina(d) {
+  if (!d || typeof d !== 'object') return null;
+  return {
+    urlFinal: urlOk(d.urlFinal),
+    tipo: ['produto', 'lista', 'desconhecido'].includes(d.tipo) ? d.tipo : 'desconhecido',
+    titulo: str(d.titulo, 300), descricao: str(d.descricao, 1500), preco: str(d.preco, 40), marca: str(d.marca, 120),
+    imagens: arr(d.imagens).map(x => urlOk(x)).filter(Boolean).slice(0, 6),
+    produtos: arr(d.produtos).map(normProdutoLoja).filter(p => p.url && (p.nome || p.imagem)).slice(0, 48),
+    texto: typeof d.texto === 'string' ? d.texto.slice(0, 6000) : ''
+  };
+}
+async function analisarLink(alvo, forcarProduto) {
+  const A = S.av;
+  if (S.busy) return;
+  const url = normalizarLink(alvo != null ? alvo : A.link);
+  if (!url) { S.erros.link = MSG_PAGINA.url_invalida; render(); return; }
+  if (alvo == null) A.link = url;
+  if (ia.semChave) { S.erros.link = MSG_SEM_CHAVE; render(); return; }
+  await emEtapas('link', async (signal, etapa) => {
+    etapa('Abrindo a página…');
+    let bruto;
+    try { bruto = await apiPost('/api/pagina', { url }, { signal, ms: 45000 }); }
+    catch (e) { throw Object.assign({}, e, { pagina: true }); }
+    const p = normPagina(bruto);
+    if (!p) throw { pagina: true, erro: 'falha' };
+    const util = p.titulo && (p.imagens.length || p.texto.length >= 200);
+    if (p.tipo === 'lista' && p.produtos.length && !forcarProduto) return garimpar(p, url, signal, etapa);
+    if (p.tipo === 'produto' || util || (forcarProduto && p.titulo)) return avaliarPagina(p, url, signal, etapa, !!forcarProduto);
+    throw { pagina: true, erro: 'sem_conteudo' };
+  });
+}
+async function avaliarPagina(p, url, signal, etapa, manterGarimpo) {
+  const A = S.av;
+  A.pagina = { url: p.urlFinal || url, titulo: p.titulo, preco: p.preco, marca: p.marca, imagem: p.imagens[0] || '' };
+  A.resultado = null;
+  A.guardado = false;
+  if (!manterGarimpo) A.garimpo = null;
+  etapa('Avaliando o produto…');
+  const perfil = perfilAvaliacao();
+  const tenho = pecasTenho();
+  const fotos = p.imagens.slice(0, 2);
+  const extra = ` Dados lidos da página da loja: título: ${JSON.stringify(p.titulo)}; preço: ${JSON.stringify(p.preco || 'não informado')}; marca: ${JSON.stringify(p.marca || 'não informada')}; descrição: ${JSON.stringify(p.descricao.slice(0, 1500))}; texto da página: ${JSON.stringify(p.texto.slice(0, 3000))}.${fotos.length ? ' As imagens anexas são fotos do produto na loja.' : ''}`;
+  const prompt = promptAvaliacao(perfil, tenho, 'sem descrição digitada', extra);
+  const r = await ia.json(prompt, { nivel: 'padrao', urlsImagem: fotos, signal });
+  const res = normResultado(r, new Set(tenho.map(t => t.id)));
+  if (!res) { S.erros.link = MSG_FALHA_IA; return; }
+  res.preco = A.pagina.preco;
+  res.link = A.pagina.url;
+  res.imagem = A.pagina.imagem;
+  if (!res.nome) res.nome = str(p.titulo, 80);
+  A.resultado = res;
+  render();
+  const el = document.getElementById('av-loja'); if (el) el.scrollIntoView({ block: 'start' });
+}
+async function garimpar(p, url, signal, etapa) {
+  const A = S.av;
+  const produtos = p.produtos;
+  A.pagina = null; A.resultado = null; A.guardado = false;
+  A.garimpo = { url: p.urlFinal || url, total: produtos.length, resumo: '', escolhas: [], guardados: [], pronto: false };
+  const g = A.garimpo;
+  etapa('Escolhendo candidatos…');
+  const perfil = perfilAvaliacao();
+  const lista = produtos.map((x, i) => [i, x.nome, x.preco || '']);
+  const pTriagem = `Você é um consultor de estilo fazendo a triagem de uma página de loja. Perfil da pessoa: ${JSON.stringify(perfil)}. Produtos da página (índice, nome, preço): ${JSON.stringify(lista)}. Escolha até 8 que mais têm chance de servir bem a essa pessoa em cor, modelo e ocasião, sem repetir variações do mesmo produto. Responda APENAS com JSON: {"indices":[números]}`;
+  const t = await ia.json(pTriagem, { nivel: 'rapido', signal });
+  let idx = uniq(arr(t && t.indices).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < produtos.length)).slice(0, 8);
+  if (!idx.length) {
+    if (produtos.length <= 8) idx = produtos.map((_, i) => i);
+    else { S.erros.link = MSG_FALHA_IA; return; }
+  }
+  // Candidatos com foto primeiro, para as imagens anexas seguirem a ordem da lista
+  const cands = idx.map(i => produtos[i]).sort((a, b) => (b.imagem ? 1 : 0) - (a.imagem ? 1 : 0));
+  const urls = cands.map(c => c.imagem).filter(Boolean);
+  etapa('Olhando as fotos…');
+  const tenho = pecasTenho().map(x => ({ id: x.id, nome: x.nome, categoria: x.categoria, cores: x.cores }));
+  const listaC = cands.map((c, i) => [i, c.nome, c.preco || '']);
+  const semFoto = urls.length < cands.length ? ` Só os ${urls.length} primeiros candidatos têm foto anexa; os demais avalie pelo nome.` : '';
+  const pRank = `Você é um consultor de estilo. Perfil: ${JSON.stringify(perfil)}. Peças que a pessoa já tem: ${JSON.stringify(tenho)}. Candidatos, na mesma ordem das imagens anexas (índice, nome, preço): ${JSON.stringify(listaC)}.${semFoto} Se alguma foto não vier, apoie-se no nome. Avalie cada um olhando a foto e escolha os melhores, no máximo 5, do melhor para o pior. Seja franco; se nenhum servir, devolva lista vazia e explique em 'resumo'. Responda APENAS com JSON: {"resumo":"1 a 2 frases","escolhas":[{"indice":0,"nota":0,"porque":"1 frase sobre cor e modelo","tamanho":"que tamanho pedir, se der para dizer","combinaCom":["ids"]}]}`;
+  const r = await ia.json(pRank, { nivel: 'padrao', urlsImagem: urls, signal });
+  if (!r || typeof r !== 'object') { S.erros.link = MSG_FALHA_IA; return; }
+  const tenhoIds = new Set(tenho.map(x => x.id));
+  const vistos = new Set();
+  const escolhas = [];
+  for (const e of arr(r.escolhas)) {
+    const i = Number(e && e.indice);
+    if (!Number.isInteger(i) || i < 0 || i >= cands.length || vistos.has(i)) continue;
+    vistos.add(i);
+    const n = Number(e.nota);
+    escolhas.push({
+      produto: cands[i],
+      nota: e.nota !== null && e.nota !== '' && Number.isFinite(n) ? Math.max(0, Math.min(10, Math.round(n * 10) / 10)) : null,
+      porque: str(e.porque, 300),
+      tamanho: str(e.tamanho, 120),
+      combinaCom: uniq(arr(e.combinaCom).filter(x => typeof x === 'string' && tenhoIds.has(x))).slice(0, 8)
+    });
+    if (escolhas.length >= 5) break;
+  }
+  const resumo = str(r.resumo, 500);
+  if (!escolhas.length && !resumo) { S.erros.link = MSG_FALHA_IA; return; }
+  g.resumo = resumo;
+  g.escolhas = escolhas;
+  g.pronto = true;
+  render();
+  const el = document.getElementById('gp-titulo'); if (el) el.scrollIntoView({ block: 'start' });
+}
+function imgLoja(src, alt) {
+  if (!ehHttp(src)) return null;
+  return h('img', { src, alt: alt || '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: e => { e.target.style.display = 'none'; } });
+}
+function linkLoja(url, id) {
+  if (!ehHttps(url)) return null;
+  return h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener noreferrer nofollow', referrerpolicy: 'no-referrer', id }, 'Abrir na loja');
+}
+function cartaoLoja(p) {
+  return h('section', { class: 'bloco cartao-loja', id: 'av-loja', 'aria-label': 'Produto da loja' },
+    h('div', { class: 'loja' },
+      h('div', { class: 'loja-foto' }, imgLoja(p.imagem, p.titulo)),
+      h('div', { class: 'loja-dados' },
+        h('p', { class: 'loja-nome' }, p.titulo || 'Produto'),
+        p.marca ? h('p', { class: 'loja-meta' }, p.marca) : null,
+        p.preco ? h('p', { class: 'preco' }, p.preco) : null)));
+}
+function blocoGarimpo(g) {
+  const sec = h('section', { class: 'bloco', 'aria-labelledby': 'gp-titulo' },
+    h('h2', { class: 'secao', id: 'gp-titulo' }, 'Garimpo da página'),
+    h('p', {}, 'Encontrei ' + g.total + (g.total === 1 ? ' produto' : ' produtos') + ' nesta página.'));
+  if (g.resumo) sec.append(h('p', {}, g.resumo));
+  if (g.pronto && !g.escolhas.length) sec.append(h('p', { class: 'ajuda' }, 'Nenhum produto desta página parece servir bem para você.'));
+  if (g.escolhas.length) sec.append(h('div', { class: 'achados' }, g.escolhas.map((e, i) => cartaoAchado(e, i, g))));
+  return sec;
+}
+function cartaoAchado(e, i, g) {
+  const p = e.produto;
+  const guardado = g.guardados.includes(p.url);
+  const comb = e.combinaCom.map(itemPorId).filter(Boolean);
+  return h('article', { class: 'achado' },
+    h('div', { class: 'loja' },
+      h('div', { class: 'loja-foto' }, imgLoja(p.imagem, p.nome)),
+      h('div', { class: 'loja-dados' },
+        h('p', { class: 'loja-nome' }, (i + 1) + '. ' + (p.nome || 'Produto')),
+        p.preco ? h('p', { class: 'preco' }, p.preco) : null,
+        e.nota !== null ? h('p', { class: 'nota-p', 'aria-label': 'Nota ' + e.nota + ' de 10' }, String(e.nota).replace('.', ','), h('small', {}, '/10')) : null)),
+    e.porque ? h('div', { class: 'par' }, h('b', {}, 'Por quê'), h('span', {}, e.porque)) : null,
+    e.tamanho ? h('div', { class: 'par' }, h('b', {}, 'Tamanho'), h('span', {}, e.tamanho)) : null,
+    comb.length ? h('div', { class: 'par' }, h('b', {}, 'Combina com'),
+      h('div', { class: 'combina' }, comb.map(it => h('figure', {}, ladrilho(it), h('figcaption', {}, it.data.nome))))) : null,
+    h('div', { class: 'acoes' },
+      linkLoja(p.url, 'gp-abrir-' + i),
+      h('button', { type: 'button', class: 'btn', id: 'gp-guardar-' + i, disabled: guardado || S.av.guardando, onclick: act(() => guardarAchado(i)) }, guardado ? 'Guardado na lista de desejos' : 'Guardar na lista de desejos'),
+      h('button', { type: 'button', class: 'btn', id: 'gp-fundo-' + i, disabled: !!S.busy, onclick: act(() => analisarLink(p.url, true)) }, 'Avaliar a fundo')));
+}
+async function guardarAchado(i) {
+  const g = S.av.garimpo;
+  const e = g && g.escolhas[i];
+  if (!e || g.guardados.includes(e.produto.url) || S.av.guardando) return;
+  S.av.guardando = true;
+  render();
+  try {
+    const foto = await fotoDaLoja(e.produto.imagem);
+    const obs = [
+      'Garimpo: ' + (e.nota !== null ? 'nota ' + e.nota + '/10.' : '') + (e.porque ? ' ' + e.porque : ''),
+      e.tamanho ? 'Tamanho: ' + e.tamanho + '.' : '',
+      e.produto.preco ? 'Preço: ' + e.produto.preco + '.' : ''
+    ].filter(Boolean).join(' ');
+    const id = 'item_' + rid();
+    const obj = normItem({ tipo: 'item', status: 'desejo', nome: e.produto.nome || 'Peça garimpada', categoria: 'Outros', cores: [], formalidade: 'casual', observacao: obs, foto, link: e.produto.url, criadoEm: agora() });
+    await store.put(id, obj);
+    upsert(S.items, id, obj);
+    g.guardados.push(e.produto.url);
+    toast('Peça guardada na lista de desejos.');
+  } finally {
+    S.av.guardando = false;
+    render();
+  }
+}
+function resultadoAvaliacao(r) {
+  const rot = { comprar: 'Comprar', pensar: 'Pensar', deixar: 'Deixar' };
+  const sec = h('section', { class: 'bloco', 'aria-labelledby': 'av-res-titulo' },
+    h('h2', { class: 'secao', id: 'av-res-titulo' }, r.nome || 'Resultado'),
+    h('div', { class: 'veredito-linha' },
+      h('span', { class: 'veredito v-' + r.veredito }, rot[r.veredito]),
+      r.nota !== null ? h('span', { class: 'nota', 'aria-label': 'Nota ' + r.nota + ' de 10' }, String(r.nota).replace('.', ','), h('small', {}, '/10')) : null));
+  if (r.preco) sec.append(h('div', { class: 'par' }, h('b', {}, 'Preço'), h('span', {}, r.preco)));
+  if (r.cores.length) sec.append(h('div', { class: 'bolinhas', role: 'img', style: { margin: '4px 0 8px' }, 'aria-label': 'Cores: ' + r.cores.map(c => c.nome || c.hex).join(', ') },
+    r.cores.map(c => h('span', { class: 'bolinha', style: { backgroundColor: colorOf(c.hex) } }))));
+  if (r.cor) sec.append(h('div', { class: 'par' }, h('b', {}, 'Cor'), h('span', {}, r.cor)));
+  if (r.caimento) sec.append(h('div', { class: 'par' }, h('b', {}, 'Caimento e tamanho'), h('span', {}, r.caimento)));
+  if (r.jaTemParecido) {
+    const p = itemPorId(r.jaTemParecido);
+    if (p) sec.append(h('div', { class: 'aviso', style: { marginTop: '12px' } }, h('p', {}, 'Você já tem uma peça parecida: ' + p.data.nome + '.')));
+  }
+  const comb = r.combinaCom.map(itemPorId).filter(Boolean);
+  if (comb.length) sec.append(h('h3', { class: 'sub' }, 'Combina com o que você tem'),
+    h('div', { class: 'combina' }, comb.map(it => h('figure', {}, ladrilho(it), h('figcaption', {}, it.data.nome)))));
+  if (r.ressalvas.length) sec.append(h('h3', { class: 'sub' }, 'Ressalvas'), h('ul', { class: 'lista' }, r.ressalvas.map(s => h('li', {}, s))));
+  sec.append(h('div', { class: 'acoes' },
+    linkLoja(r.link, 'av-abrir-loja'),
+    h('button', { type: 'button', class: 'btn', id: 'av-guardar', disabled: S.av.guardado || S.av.guardando, onclick: act(guardarDesejo) },
+      S.av.guardado ? 'Guardado na lista de desejos' : 'Guardar na lista de desejos')));
+  return sec;
+}
+async function guardarDesejo() {
+  const r = S.av.resultado; if (!r || S.av.guardado || S.av.guardando) return;
+  S.av.guardando = true;
+  try {
+    let foto = '';
+    if (r.link) foto = await fotoDaLoja(r.imagem);
+    else if (S.av.file) { try { foto = await miniaturaDataURL(S.av.file); } catch (e) { foto = ''; } }
+    const rot = { comprar: 'comprar', pensar: 'pensar', deixar: 'deixar' };
+    const obs = ['Avaliação: ' + (r.nota !== null ? 'nota ' + r.nota + '/10, ' : '') + rot[r.veredito] + '.', r.caimento, r.preco ? 'Preço: ' + r.preco + '.' : ''].filter(Boolean).join(' ');
+    const id = 'item_' + rid();
+    const obj = normItem({ tipo: 'item', status: 'desejo', nome: r.nome || 'Peça avaliada', categoria: r.categoria, cores: r.cores, formalidade: 'casual', observacao: obs, foto, link: r.link || '', criadoEm: agora() });
+    await store.put(id, obj);
+    upsert(S.items, id, obj);
+    S.av.guardado = true;
+    toast('Peça guardada na lista de desejos.');
+  } finally {
+    S.av.guardando = false;
+    render();
+  }
+}
+
+/* ---------- Rotas ---------- */
+function tabDoHash() {
+  const t = (location.hash || '').replace(/^#/, '');
+  return TABS.includes(t) ? t : '';
+}
+function aoMudarHash() {
+  S.tab = tabDoHash() || 'ficha';
+  render();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Estado preservado na republicação ---------- */
+function snapshot() {
+  return {
+    tab: S.tab,
+    fd: S.fdDirty ? S.fd : null,
+    sheet: S.sheet,
+    pecaFiltro: S.pecaFiltro,
+    lk: { ocasiao: S.lk.ocasiao, desejo: S.lk.desejo, sugestoes: S.lk.sugestoes, manual: S.lk.manual, filtro: S.lk.filtro },
+    av: {
+      desc: S.av.desc, resultado: S.av.resultado, link: S.av.link, pagina: S.av.pagina,
+      garimpo: S.av.garimpo ? { url: S.av.garimpo.url, total: S.av.garimpo.total, resumo: S.av.garimpo.resumo, escolhas: S.av.garimpo.escolhas, guardados: S.av.garimpo.guardados, pronto: S.av.garimpo.pronto } : null
+    },
+    abertos: [...S.abertos]
+  };
+}
+function restaurar(d) {
+  if (!d || typeof d !== 'object') return;
+  if (TABS.includes(d.tab)) S.tab = d.tab;
+  if (d.fd && typeof d.fd === 'object') { S.fd = draftFromProfile(d.fd); S.fdDirty = true; }
+  if (d.sheet && typeof d.sheet === 'object') {
+    const n = normItem(d.sheet);
+    S.sheet = {
+      id: typeof d.sheet.id === 'string' && d.sheet.id.startsWith('item_') ? d.sheet.id : null,
+      status: n.status, nome: str(d.sheet.nome, 80), categoria: CATEGORIAS.includes(d.sheet.categoria) ? d.sheet.categoria : '',
+      cores: n.cores, estampa: n.estampa, formalidade: n.formalidade, estacao: n.estacao, observacao: n.observacao, foto: n.foto,
+      link: n.link || ''
+    };
+  }
+  if (d.pecaFiltro && typeof d.pecaFiltro === 'object') {
+    S.pecaFiltro.status = d.pecaFiltro.status === 'desejo' ? 'desejo' : 'tenho';
+    S.pecaFiltro.cat = CATEGORIAS.includes(d.pecaFiltro.cat) ? d.pecaFiltro.cat : '';
+  }
+  const lk = d.lk;
+  if (lk && typeof lk === 'object') {
+    S.lk.ocasiao = str(lk.ocasiao, 40);
+    S.lk.desejo = lk.desejo === true;
+    S.lk.filtro = str(lk.filtro, 40);
+    if (lk.sugestoes && typeof lk.sugestoes === 'object') {
+      S.lk.sugestoes = {
+        ocasiao: str(lk.sugestoes.ocasiao, 40),
+        looks: arr(lk.sugestoes.looks).map(l => ({ titulo: str(l && l.titulo, 80) || 'Look', itemIds: arr(l && l.itemIds).filter(x => typeof x === 'string'), porque: str(l && l.porque, 300) })),
+        faltando: arr(lk.sugestoes.faltando).map(s => str(s, 120)).filter(Boolean)
+      };
+    }
+    if (lk.manual && typeof lk.manual === 'object') {
+      S.lk.manual = { aberto: lk.manual.aberto === true, titulo: str(lk.manual.titulo, 80), ocasiao: str(lk.manual.ocasiao, 40), ids: arr(lk.manual.ids).filter(x => typeof x === 'string') };
+    }
+  }
+  if (d.av && typeof d.av === 'object') {
+    S.av.desc = str(d.av.desc, 2000);
+    const r = d.av.resultado;
+    if (r && typeof r === 'object' && ['comprar', 'pensar', 'deixar'].includes(r.veredito)) {
+      S.av.resultado = {
+        nome: str(r.nome, 80), categoria: CATEGORIAS.includes(r.categoria) ? r.categoria : 'Outros', cores: normCores(r.cores),
+        nota: typeof r.nota === 'number' && Number.isFinite(r.nota) ? r.nota : null, veredito: r.veredito,
+        cor: str(r.cor, 300), caimento: str(r.caimento, 400),
+        combinaCom: arr(r.combinaCom).filter(x => typeof x === 'string'), ressalvas: arr(r.ressalvas).map(s => str(s, 200)).filter(Boolean),
+        jaTemParecido: str(r.jaTemParecido, 60),
+        preco: str(r.preco, 40), link: urlOk(r.link), imagem: urlOk(r.imagem)
+      };
+    }
+    S.av.link = str(d.av.link, 2000);
+    const pg = d.av.pagina;
+    if (pg && typeof pg === 'object') {
+      S.av.pagina = { url: urlOk(pg.url), titulo: str(pg.titulo, 300), preco: str(pg.preco, 40), marca: str(pg.marca, 120), imagem: urlOk(pg.imagem) };
+    }
+    const g = d.av.garimpo;
+    if (g && typeof g === 'object') {
+      const nota = v => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(10, v)) : null;
+      S.av.garimpo = {
+        url: urlOk(g.url), total: Number.isInteger(g.total) && g.total >= 0 ? g.total : 0, resumo: str(g.resumo, 500), pronto: g.pronto === true,
+        guardados: arr(g.guardados).map(x => urlOk(x)).filter(Boolean),
+        escolhas: arr(g.escolhas).slice(0, 5).map(e => e && typeof e === 'object' ? {
+          produto: normProdutoLoja(e.produto), nota: nota(e.nota), porque: str(e.porque, 300), tamanho: str(e.tamanho, 120),
+          combinaCom: arr(e.combinaCom).filter(x => typeof x === 'string').slice(0, 8)
+        } : null).filter(e => e && e.produto.url)
+      };
+    }
+  }
+  if (Array.isArray(d.abertos)) S.abertos = new Set(d.abertos.filter(x => typeof x === 'string'));
+}
+
+/* ---------- Início ---------- */
+async function abrir() {
+  let info = { timedOut: false };
+  try { info = await store.init(); } catch (e) { console.error(e); }
+  store.carry = docsAtuais;
+  store.onModeChange = () => {
+    atualizarSelo();
+    toast(store.mode === 'navegador' ? 'Sua conta não permite salvar aqui. Os dados passam a ficar só neste navegador.' : 'Não foi possível salvar. Os dados somem ao fechar a página.');
+    store.list().then(docs => { carregarDocs(docs); render(); }).catch(e => console.error(e));
+  };
+  try { carregarDocs(await store.list()); }
+  catch (e) { console.error(e); S.notaInicio = 'Não foi possível ler seus dados salvos. Recarregue a página para tentar de novo.'; }
+  if (info.timedOut) S.notaInicio = 'A conta demorou a responder. Por enquanto seus dados ficam salvos só neste navegador.';
+  if (!S.fd) S.fd = draftFromProfile(null);
+  S.ready = true;
+  atualizarSelo();
+  render();
+  if (S.sheet) mostrarFolha();
+}
+function ligarInterface() {
+  window.addEventListener('hashchange', aoMudarHash);
+  const selo = $('#selo-modo');
+  selo.addEventListener('click', () => {
+    const info = $('#selo-info');
+    const abrirInfo = info.hidden;
+    info.hidden = !abrirInfo;
+    selo.setAttribute('aria-expanded', abrirInfo ? 'true' : 'false');
+  });
+  $('#folha').addEventListener('close', limparFolha);
+}
+function start(dados) {
+  restaurar(dados || {});
+  const doHash = tabDoHash();
+  if (doHash) S.tab = doHash;
+  ligarInterface();
+  render();
+  abrir().catch(e => { console.error(e); S.ready = true; if (!S.fd) S.fd = draftFromProfile(null); atualizarSelo(); render(); });
+  iniciarIA().catch(e => { console.error(e); S.ai.status = 'none'; render(); });
+}
+
+if (window.claude?.hot?.snapshot) window.claude.hot.snapshot(() => snapshot());
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "guarda-roupa-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "IA e leitura de páginas de lojas para o Guarda-roupa virtual",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

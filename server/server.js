@@ -1,0 +1,639 @@
+// Servidor do Guarda-roupa virtual: IA (Anthropic) e leitura de páginas de lojas.
+// Node 20+, sem dependências: só módulos nativos e o fetch global.
+import http from 'node:http';
+import dns from 'node:dns';
+import net from 'node:net';
+
+/* ---------- Configuração ---------- */
+const PORT = Number(process.env.PORT) || 3000;
+const CHAVE = process.env.ANTHROPIC_API_KEY || '';
+const ANTHROPIC_URL = process.env.ANTHROPIC_URL || 'https://api.anthropic.com/v1/messages'; // só testes trocam
+const ORIGENS = (process.env.ORIGENS || 'https://davileles.github.io').split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
+const MODELO_PADRAO = process.env.MODELO_PADRAO || 'claude-sonnet-5-5';
+const MODELO_RAPIDO = process.env.MODELO_RAPIDO || 'claude-haiku-5-5';
+const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : d; };
+const LIMITE_HORA_IP = num(process.env.LIMITE_HORA_IP, 30);
+const LIMITE_DIA = num(process.env.LIMITE_DIA, 400);
+const LIMITE_PAGINAS_HORA_IP = num(process.env.LIMITE_PAGINAS_HORA_IP, 60);
+const PERMITIR_LOCAL = process.env.PERMITIR_LOCAL === '1'; // só testes: libera IPs privados e outras portas
+
+const MAX_CORPO = 12 * 1024 * 1024;
+const MAX_PROMPT = 200 * 1024;
+const MAX_PAGINA = 3 * 1024 * 1024;
+const MAX_IMAGEM = 5 * 1024 * 1024;
+const MAX_IMG_IA = Math.floor(3.75 * 1024 * 1024); // base64 fica abaixo de 5 MB, o teto por imagem da API
+const MAX_TOTAL_IMG_IA = 20 * 1024 * 1024;
+const TEMPO_BUSCA = 12000;
+const TEMPO_IA = 120000;
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
+
+/* ---------- Respostas ---------- */
+class ErroApi extends Error {
+  constructor(status, erro, mensagem) { super(mensagem || erro); this.status = status; this.erro = erro; this.mensagem = mensagem || erro; }
+}
+const MENSAGENS = {
+  url_invalida: 'Link inválido.', bloqueado: 'A página recusou o acesso.', tempo: 'A resposta demorou demais.',
+  sem_conteudo: 'Não há conteúdo legível na página.', falha: 'Não foi possível abrir a página.',
+  sem_chave: 'A IA não está configurada.', limite: 'Limite de uso atingido.', ia: 'A IA não respondeu.',
+  origem: 'Origem não permitida.', json: 'Corpo inválido.', grande: 'Corpo grande demais.',
+  nao_encontrado: 'Rota não encontrada.', entrada: 'Dados de entrada inválidos.', tipo: 'O link não é uma imagem.'
+};
+function corsHeaders(req) {
+  const o = req.headers.origin;
+  if (o && origemPermitida(o)) return { 'Access-Control-Allow-Origin': o, 'Vary': 'Origin' };
+  return { 'Vary': 'Origin' };
+}
+function enviarJson(req, res, status, obj) {
+  if (res.headersSent) { res.end(); return; }
+  const corpo = JSON.stringify(obj);
+  res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }, corsHeaders(req)));
+  res.end(corpo);
+}
+function enviarErro(req, res, e) {
+  if (e instanceof ErroApi) return enviarJson(req, res, e.status, { erro: e.erro, mensagem: MENSAGENS[e.erro] || e.mensagem });
+  console.error('erro interno:', e && e.message);
+  enviarJson(req, res, 500, { erro: 'falha', mensagem: 'Erro interno.' });
+}
+
+/* ---------- CORS ---------- */
+function origemPermitida(o) {
+  if (typeof o !== 'string') return false;
+  const limpa = o.replace(/\/+$/, '');
+  if (ORIGENS.includes(limpa)) return true;
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(limpa);
+}
+
+/* ---------- Limites de uso (em memória) ---------- */
+const contadores = new Map();
+const horaAtual = () => Math.floor(Date.now() / 3600000);
+const diaAtual = () => new Date().toISOString().slice(0, 10);
+function contar(chave, limite) {
+  const n = contadores.get(chave) || 0;
+  if (n >= limite) return false;
+  contadores.set(chave, n + 1);
+  return true;
+}
+function verificarLimiteIA(ip) {
+  const kh = 'ia|' + ip + '|' + horaAtual(), kd = 'dia|' + diaAtual();
+  if ((contadores.get(kh) || 0) >= LIMITE_HORA_IP || (contadores.get(kd) || 0) >= LIMITE_DIA) throw new ErroApi(429, 'limite');
+  contar(kh, LIMITE_HORA_IP); contar(kd, LIMITE_DIA);
+}
+function verificarLimitePaginas(ip) {
+  if (!contar('pg|' + ip + '|' + horaAtual(), LIMITE_PAGINAS_HORA_IP)) throw new ErroApi(429, 'limite');
+}
+setInterval(() => {
+  const h = String(horaAtual()), d = diaAtual();
+  for (const k of contadores.keys()) {
+    const fim = k.slice(k.lastIndexOf('|') + 1);
+    if (fim !== h && fim !== d) contadores.delete(k);
+  }
+}, 10 * 60 * 1000).unref();
+function ipDe(req) {
+  const xff = req.headers['x-forwarded-for'];
+  const primeiro = typeof xff === 'string' ? xff.split(',')[0].trim() : '';
+  return primeiro || req.socket.remoteAddress || 'desconhecido';
+}
+
+/* ---------- Proteção contra SSRF ---------- */
+function ipv4Privado(ip) {
+  const p = ip.split('.').map(Number);
+  if (p.length !== 4 || p.some(x => !Number.isInteger(x) || x < 0 || x > 255)) return true;
+  const [a, b] = p;
+  return a === 0 || a === 10 || a === 127 ||
+    (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) ||
+    a >= 224; // multicast e reservados
+}
+function ipv6Privado(ip) {
+  let s = ip.toLowerCase().split('%')[0];
+  if (s === '::1' || s === '::') return true;
+  const mapeado = s.match(/^(?:0{0,4}:){0,5}:?ffff:(\d+\.\d+\.\d+\.\d+)$/) || s.match(/^::(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapeado) return ipv4Privado(mapeado[1]);
+  const hexMap = s.match(/^(?:0{0,4}:){0,5}:?ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (hexMap) {
+    const a = parseInt(hexMap[1], 16), b = parseInt(hexMap[2], 16);
+    return ipv4Privado([a >> 8, a & 255, b >> 8, b & 255].join('.'));
+  }
+  const primeiro = parseInt(s.split(':')[0] || '0', 16);
+  if ((primeiro & 0xfe00) === 0xfc00) return true; // fc00::/7
+  if ((primeiro & 0xffc0) === 0xfe80) return true; // fe80::/10
+  if ((primeiro & 0xff00) === 0xff00) return true; // multicast
+  return false;
+}
+function ipPrivado(ip) {
+  const v = net.isIP(ip);
+  if (v === 4) return ipv4Privado(ip);
+  if (v === 6) return ipv6Privado(ip);
+  return true;
+}
+function validarUrl(bruta) {
+  let u;
+  try { u = new URL(String(bruta)); } catch { throw new ErroApi(400, 'url_invalida'); }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new ErroApi(400, 'url_invalida');
+  if (u.username || u.password) throw new ErroApi(400, 'url_invalida');
+  if (u.port && u.port !== '80' && u.port !== '443' && !PERMITIR_LOCAL) throw new ErroApi(400, 'url_invalida');
+  if (!u.hostname) throw new ErroApi(400, 'url_invalida');
+  return u;
+}
+async function validarDestino(u) {
+  if (PERMITIR_LOCAL) return;
+  const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local')) throw new ErroApi(400, 'url_invalida');
+  if (net.isIP(host)) { if (ipPrivado(host)) throw new ErroApi(400, 'url_invalida'); return; }
+  let enderecos;
+  try { enderecos = await dns.promises.lookup(host, { all: true }); }
+  catch { throw new ErroApi(502, 'falha'); }
+  if (!enderecos.length || enderecos.some(e => ipPrivado(e.address))) throw new ErroApi(400, 'url_invalida');
+}
+
+/* ---------- Busca segura ---------- */
+function silenciar(fn) { try { const p = fn(); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch {} }
+async function lerCorpoLimitado(resp, max, ctrl) {
+  const len = Number(resp.headers.get('content-length'));
+  if (Number.isFinite(len) && len > max) { ctrl.abort(); throw new ErroApi(502, 'falha', 'grande'); }
+  if (!resp.body) return Buffer.alloc(0);
+  const leitor = resp.body.getReader();
+  const partes = []; let total = 0;
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) { ctrl.abort(); silenciar(() => leitor.cancel()); throw new ErroApi(502, 'falha', 'grande'); }
+    partes.push(Buffer.from(value));
+  }
+  return Buffer.concat(partes);
+}
+async function buscaSegura(urlBruta, { tipo = 'pagina', max = MAX_PAGINA } = {}) {
+  let u = validarUrl(urlBruta);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TEMPO_BUSCA);
+  const accept = tipo === 'imagem'
+    ? 'image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8'
+    : 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+  try {
+    for (let salto = 0; salto <= 4; salto++) {
+      await validarDestino(u);
+      let resp;
+      try {
+        resp = await fetch(u.href, {
+          redirect: 'manual', signal: ctrl.signal,
+          headers: {
+            'User-Agent': UA, 'Accept': accept, 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.6',
+            'Accept-Encoding': 'gzip, deflate, br', 'Upgrade-Insecure-Requests': '1'
+          }
+        });
+      } catch (e) {
+        if (ctrl.signal.aborted) throw new ErroApi(504, 'tempo');
+        throw new ErroApi(502, 'falha');
+      }
+      if (resp.status >= 300 && resp.status < 400 && resp.headers.get('location')) {
+        silenciar(() => resp.body?.cancel());
+        if (salto === 4) throw new ErroApi(502, 'falha');
+        let prox;
+        try { prox = new URL(resp.headers.get('location'), u); } catch { throw new ErroApi(502, 'falha'); }
+        u = validarUrl(prox.href);
+        continue;
+      }
+      if ([401, 403, 429, 503].includes(resp.status)) {
+        silenciar(() => resp.body?.cancel());
+        throw new ErroApi(502, 'bloqueado');
+      }
+      if (!resp.ok) { silenciar(() => resp.body?.cancel()); throw new ErroApi(502, 'falha'); }
+      let corpo;
+      try { corpo = await lerCorpoLimitado(resp, max, ctrl); }
+      catch (e) {
+        if (e instanceof ErroApi) throw e;
+        if (ctrl.signal.aborted) throw new ErroApi(504, 'tempo');
+        throw new ErroApi(502, 'falha');
+      }
+      return { urlFinal: u.href, status: resp.status, contentType: (resp.headers.get('content-type') || '').toLowerCase(), corpo };
+    }
+    throw new ErroApi(502, 'falha');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* ---------- Imagens ---------- */
+function tipoPorBytes(b) {
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if (b.length > 6 && b.slice(0, 3).toString('ascii') === 'GIF') return 'image/gif';
+  if (b.length > 12 && b.slice(0, 4).toString('ascii') === 'RIFF' && b.slice(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  return '';
+}
+async function baixarImagem(url) {
+  const r = await buscaSegura(url, { tipo: 'imagem', max: MAX_IMAGEM });
+  if (!r.contentType.startsWith('image/')) throw new ErroApi(415, 'tipo');
+  return r;
+}
+
+/* ---------- HTML: utilidades ---------- */
+const ENTIDADES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ordm: 'º', ordf: 'ª', reg: '®', copy: '©', trade: '™', hellip: '…', mdash: '—', ndash: '–', laquo: '«', raquo: '»', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', middot: '·', bull: '•', deg: '°', euro: '€', szlig: 'ß', times: '×' };
+const ACENTOS = { acute: '́', grave: '̀', circ: '̂', tilde: '̃', uml: '̈', cedil: '̧' };
+function decodificarEntidades(s) {
+  return String(s).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);?/gi, (m, e) => {
+    if (e[0] === '#') {
+      const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      try { return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m; } catch { return m; }
+    }
+    if (ENTIDADES[e] != null) return ENTIDADES[e];
+    if (ENTIDADES[e.toLowerCase()] != null && /^[a-z]+$/.test(e)) return ENTIDADES[e.toLowerCase()];
+    const k = e.match(/^([a-zA-Z])(acute|grave|circ|tilde|uml|cedil)$/);
+    if (k) return (k[1] + ACENTOS[k[2]]).normalize('NFC');
+    return m;
+  });
+}
+const limpar = (s, max = 500) => decodificarEntidades(String(s || '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, max);
+function atributos(tag) {
+  const out = {};
+  const re = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*(?:=\s*("([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  let m;
+  const corpo = tag.replace(/^<\s*[a-zA-Z0-9]+/, '').replace(/\/?>$/, '');
+  while ((m = re.exec(corpo))) {
+    const nome = m[1].toLowerCase();
+    if (!(nome in out)) out[nome] = decodificarEntidades(m[3] ?? m[4] ?? m[5] ?? '');
+  }
+  return out;
+}
+function absoluta(rel, base) {
+  if (typeof rel !== 'string') return '';
+  const r = rel.trim();
+  if (!r || r.startsWith('data:') || r.startsWith('javascript:') || r.startsWith('blob:')) return '';
+  try {
+    const u = new URL(r, base);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : '';
+  } catch { return ''; }
+}
+function maiorDoSrcset(srcset) {
+  if (!srcset) return '';
+  let melhor = '', peso = -1;
+  for (const parte of srcset.split(/,\s+(?=\S)/)) {
+    const [url, desc] = parte.trim().split(/\s+/);
+    if (!url) continue;
+    const n = desc ? parseFloat(desc) * (desc.endsWith('x') ? 1000 : 1) : 1;
+    if (n > peso) { peso = n; melhor = url; }
+  }
+  return melhor;
+}
+function imagemDeTag(attrs, base) {
+  const candidatos = [maiorDoSrcset(attrs['data-srcset'] || attrs.srcset), attrs['data-src'], attrs['data-lazy-src'], attrs['data-original'], attrs.src];
+  for (const c of candidatos) {
+    const a = absoluta(c, base);
+    if (a && !/\.svg(\?|$)/i.test(a) && !/(pixel|spacer|blank|placeholder|loading)\.(gif|png)/i.test(a)) return a;
+  }
+  return '';
+}
+function decodificarHtml(buf, contentType) {
+  let cs = (contentType.match(/charset=["']?([\w-]+)/i) || [])[1];
+  if (!cs) {
+    const ini = buf.slice(0, 4096).toString('latin1');
+    cs = (ini.match(/<meta[^>]+charset=["']?([\w-]+)/i) || [])[1];
+  }
+  try { return new TextDecoder((cs || 'utf-8').toLowerCase()).decode(buf); }
+  catch { return new TextDecoder('utf-8').decode(buf); }
+}
+const RE_PRECO = /R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?|R\$\s?\d+(?:,\d{2})?/;
+
+/* ---------- Extração ---------- */
+function tiposDe(n) { const t = n && n['@type']; return (Array.isArray(t) ? t : [t]).filter(x => typeof x === 'string').map(x => x.replace(/^.*[/#]/, '')); }
+function coletarNos(v, out, prof = 0) {
+  if (prof > 8 || v == null) return;
+  if (Array.isArray(v)) { for (const x of v) coletarNos(x, out, prof + 1); return; }
+  if (typeof v !== 'object') return;
+  if (v['@type']) out.push(v);
+  if (v['@graph']) coletarNos(v['@graph'], out, prof + 1);
+  for (const k of ['mainEntity', 'itemListElement', 'item', 'hasVariant']) if (v[k] && typeof v[k] === 'object') coletarNos(v[k], out, prof + 1);
+}
+function lerJsonLd(html) {
+  const nos = [];
+  const re = /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    const bruto = m[1].trim().replace(/^<!--|-->$/g, '').replace(/^\s*\/\*<!\[CDATA\[\*\/|\/\*\]\]>\*\/\s*$/g, '');
+    let dado;
+    try { dado = JSON.parse(bruto); }
+    catch { try { dado = JSON.parse(bruto.replace(/[\u0000-\u001f]+/g, ' ')); } catch { continue; } }
+    coletarNos(dado, nos);
+  }
+  return nos;
+}
+function imagensLd(img, base) {
+  const out = [];
+  const add = x => {
+    if (typeof x === 'string') { const a = absoluta(x, base); if (a) out.push(a); }
+    else if (x && typeof x === 'object') add(x.contentUrl || x.url);
+  };
+  if (Array.isArray(img)) img.forEach(add); else add(img);
+  return out;
+}
+function precoLd(offers) {
+  const lista = Array.isArray(offers) ? offers : offers ? [offers] : [];
+  for (const o of lista) {
+    if (!o || typeof o !== 'object') continue;
+    let p = o.price ?? o.lowPrice ?? (o.priceSpecification && (Array.isArray(o.priceSpecification) ? o.priceSpecification[0]?.price : o.priceSpecification.price));
+    if (p == null && o.offers) return precoLd(o.offers);
+    if (p == null || p === '') continue;
+    const moeda = o.priceCurrency || (o.priceSpecification && o.priceSpecification.priceCurrency) || '';
+    const n = typeof p === 'number' ? p : parseFloat(String(p).replace(/[^\d.,]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+    if (Number.isFinite(n) && (moeda === 'BRL' || !moeda)) return 'R$ ' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (moeda ? moeda + ' ' : '') + String(p);
+  }
+  return '';
+}
+const marcaLd = b => typeof b === 'string' ? b : b && typeof b === 'object' ? (Array.isArray(b) ? marcaLd(b[0]) : b.name || '') : '';
+function lerMetas(html) {
+  const m = {};
+  const re = /<meta\b[^>]*>/gi;
+  let x;
+  while ((x = re.exec(html))) {
+    const a = atributos(x[0]);
+    const k = (a.property || a.name || a.itemprop || '').toLowerCase();
+    if (k && a.content != null && !(k in m)) m[k] = a.content;
+  }
+  return m;
+}
+function textoVisivel(html) {
+  let s = html
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|svg|template|head|iframe)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)\b[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ');
+  s = decodificarEntidades(s).replace(/[ \t\r\f\v ]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/\n{2,}/g, '\n').trim();
+  return s.slice(0, 6000);
+}
+const RUIDO_HREF = /(login|entrar|carrinho|cart|checkout|conta|account|minha-conta|wishlist|favorito|ajuda|help|atendimento|politica|privacy|termos|blog|instagram|facebook|twitter|youtube|whatsapp|tiktok|pinterest)/i;
+function pareceProduto(href, base) {
+  try {
+    const u = new URL(href), b = new URL(base);
+    if (u.href.split('#')[0] === b.href.split('#')[0]) return false;
+    if (u.pathname === '/' || u.pathname === '') return false;
+    if (RUIDO_HREF.test(u.pathname)) return false;
+    return /\/p(\/|$|\?)|\/produto|\/product|\/item|\/dp\/|-p-|\d{4,}|\.html?$|\/[^/]+-[^/]+-[^/]+/i.test(u.pathname + u.search);
+  } catch { return false; }
+}
+function produtosHeuristica(html, base) {
+  const out = [];
+  const re = /<a\b[^>]*href\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)[^>]*>([\s\S]*?)<\/a>/gi;
+  const ancoras = [];
+  let m;
+  while ((m = re.exec(html)) && ancoras.length < 2000) {
+    if (!/<img\b/i.test(m[1])) continue;
+    ancoras.push({ ini: m.index, fim: re.lastIndex, tag: m[0].match(/^<a\b[^>]*>/i)[0], dentro: m[1] });
+  }
+  for (let i = 0; i < ancoras.length; i++) {
+    const a = ancoras[i];
+    const at = atributos(a.tag);
+    const url = absoluta(at.href, base);
+    if (!url || !pareceProduto(url, base)) continue;
+    const imgTag = (a.dentro.match(/<img\b[^>]*>/i) || [''])[0];
+    const ia = atributos(imgTag);
+    const imagem = imagemDeTag(ia, base);
+    const textoDentro = limpar(a.dentro, 200);
+    let nome = limpar(ia.alt || '', 160) || limpar(at.title || '', 160) || limpar(ia.title || '', 160) || textoDentro.replace(RE_PRECO, '').trim();
+    const proximoIni = i + 1 < ancoras.length ? ancoras[i + 1].ini : a.fim + 1500;
+    const depois = limpar(html.slice(a.fim, Math.min(a.fim + 1500, Math.max(proximoIni, a.fim + 200))), 800);
+    if (!nome) nome = depois.split(/R\$/)[0].trim().slice(0, 120);
+    const preco = ((textoDentro.match(RE_PRECO) || depois.match(RE_PRECO) || [''])[0]).replace(/\s+/g, ' ');
+    if (!nome && !imagem) continue;
+    out.push({ nome: nome.slice(0, 160), url, imagem, preco });
+  }
+  return out;
+}
+function dedup(lista, chave) {
+  const vistos = new Set(), out = [];
+  for (const x of lista) { const k = chave(x); if (!k || vistos.has(k)) continue; vistos.add(k); out.push(x); }
+  return out;
+}
+function produtoDeNo(n, base) {
+  const url = absoluta(n.url || (n.offers && !Array.isArray(n.offers) && n.offers.url) || '', base);
+  return { nome: limpar(n.name || '', 160), url, imagem: imagensLd(n.image, base)[0] || '', preco: precoLd(n.offers) };
+}
+function extrair(html, urlFinal) {
+  const nos = lerJsonLd(html);
+  const metas = lerMetas(html);
+  const tituloTag = limpar((html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '', 300);
+  const produtosLd = nos.filter(n => tiposDe(n).some(t => t === 'Product' || t === 'ProductGroup'));
+  const listas = nos.filter(n => tiposDe(n).includes('ItemList'));
+
+  let principal = produtosLd.find(p => tiposDe(p).includes('ProductGroup')) || produtosLd[0] || null;
+  const variosProdutos = produtosLd.filter(p => tiposDe(p).includes('Product')).length >= 3 && !tiposDe(principal || {}).includes('ProductGroup');
+
+  // Itens de listas (ItemList) e da heurística
+  const itensLista = [];
+  for (const l of listas) {
+    for (const el of Array.isArray(l.itemListElement) ? l.itemListElement : []) {
+      if (!el || typeof el !== 'object') continue;
+      const it = el.item && typeof el.item === 'object' ? el.item : el;
+      const urlIt = typeof el.item === 'string' ? el.item : it.url || el.url;
+      const p = produtoDeNo(Object.assign({}, it, { url: urlIt }), urlFinal);
+      if (!p.nome && el.name) p.nome = limpar(el.name, 160);
+      if (p.url || p.nome) itensLista.push(p);
+    }
+  }
+  if (variosProdutos) for (const p of produtosLd) itensLista.push(produtoDeNo(p, urlFinal));
+  const heur = produtosHeuristica(html, urlFinal);
+  // Completa os itens do JSON-LD com imagem e preço da heurística, quando faltam
+  const porUrl = new Map(heur.map(p => [p.url, p]));
+  for (const p of itensLista) {
+    const hh = porUrl.get(p.url);
+    if (hh) { if (!p.imagem) p.imagem = hh.imagem; if (!p.preco) p.preco = hh.preco; if (!p.nome) p.nome = hh.nome; }
+  }
+  let produtos = dedup([...itensLista, ...heur].filter(p => p.url), p => p.url).slice(0, 48);
+
+  const ogType = (metas['og:type'] || '').toLowerCase();
+  let titulo = '', descricao = '', preco = '', marca = '', imagens = [];
+  if (principal && !variosProdutos) {
+    titulo = limpar(principal.name || '', 300);
+    descricao = limpar(principal.description || '', 1500);
+    preco = precoLd(principal.offers) || (Array.isArray(principal.hasVariant) ? precoLd(principal.hasVariant.map(v => v && v.offers).filter(Boolean).flat()) : '');
+    marca = limpar(marcaLd(principal.brand), 120);
+    imagens = imagensLd(principal.image, urlFinal);
+    if (!imagens.length && Array.isArray(principal.hasVariant)) for (const v of principal.hasVariant) imagens.push(...imagensLd(v && v.image, urlFinal));
+  }
+  titulo = titulo || limpar(metas['og:title'] || metas['twitter:title'] || '', 300) || tituloTag;
+  descricao = descricao || limpar(metas['og:description'] || metas.description || metas['twitter:description'] || '', 1500);
+  if (!preco) {
+    const pm = metas['product:price:amount'] || metas['og:price:amount'];
+    const moeda = (metas['product:price:currency'] || metas['og:price:currency'] || 'BRL').toUpperCase();
+    if (pm) preco = precoLd({ price: pm, priceCurrency: moeda });
+  }
+  marca = marca || limpar(metas['product:brand'] || metas['og:brand'] || '', 120);
+  for (const k of ['og:image:secure_url', 'og:image', 'twitter:image', 'twitter:image:src']) { const a = absoluta(metas[k], urlFinal); if (a) imagens.push(a); }
+  imagens = dedup(imagens, x => x).slice(0, 6);
+  const texto = textoVisivel(html);
+  if (!preco && (principal || ogType.includes('product'))) preco = ((texto.match(RE_PRECO) || [''])[0]).replace(/\s+/g, ' ');
+
+  let tipo = 'desconhecido';
+  if (principal && !variosProdutos) tipo = 'produto';
+  else if ((listas.length || variosProdutos) && produtos.length) tipo = 'lista';
+  else if (ogType.includes('product')) tipo = 'produto';
+  else if (produtos.length >= 6) tipo = 'lista';
+  else if (preco && imagens.length) tipo = 'produto';
+  if (tipo === 'produto') produtos = [];
+
+  return { urlFinal, tipo, titulo, descricao, preco, marca, imagens, produtos, texto };
+}
+function pareceDesafio(html, titulo, texto) {
+  if (/cf-challenge|challenge-platform|cf_chl_|__cf_chl/i.test(html)) return true;
+  if (/^(just a moment|attention required|um momento|access denied|acesso negado|verify you are human|are you a robot)/i.test(titulo)) return true;
+  if (texto.length < 1500 && /captcha/i.test(html)) return true;
+  return false;
+}
+
+/* ---------- Corpo JSON ---------- */
+function lerJson(req) {
+  return new Promise((resolve, reject) => {
+    const len = Number(req.headers['content-length']);
+    if (Number.isFinite(len) && len > MAX_CORPO) { reject(new ErroApi(413, 'grande')); req.resume(); return; }
+    const partes = []; let total = 0, estourou = false;
+    req.on('data', c => {
+      if (estourou) return;
+      total += c.length;
+      if (total > MAX_CORPO) { estourou = true; reject(new ErroApi(413, 'grande')); return; }
+      partes.push(c);
+    });
+    req.on('end', () => {
+      if (estourou) return;
+      try { const v = JSON.parse(Buffer.concat(partes).toString('utf8') || '{}'); resolve(v && typeof v === 'object' ? v : {}); }
+      catch { reject(new ErroApi(400, 'json')); }
+    });
+    req.on('error', () => reject(new ErroApi(400, 'json')));
+  });
+}
+
+/* ---------- Rotas ---------- */
+async function rotaIA(req, res, ip) {
+  const c = await lerJson(req);
+  if (!CHAVE) throw new ErroApi(503, 'sem_chave');
+  const prompt = typeof c.prompt === 'string' ? c.prompt : '';
+  if (!prompt.trim() || Buffer.byteLength(prompt) > MAX_PROMPT) throw new ErroApi(400, 'entrada');
+  const imagens = Array.isArray(c.imagens) ? c.imagens : [];
+  const urls = Array.isArray(c.urlsImagem) ? c.urlsImagem : [];
+  if (imagens.length > 6 || urls.length > 8) throw new ErroApi(400, 'entrada');
+  const TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
+  const blocos = [];
+  let totalImg = 0;
+  for (const im of imagens) {
+    if (!im || !TIPOS.includes(im.tipo) || typeof im.dados !== 'string' || !/^[A-Za-z0-9+/=\s]+$/.test(im.dados)) throw new ErroApi(400, 'entrada');
+    const dados = im.dados.replace(/\s+/g, '');
+    totalImg += dados.length;
+    blocos.push({ type: 'image', source: { type: 'base64', media_type: im.tipo, data: dados } });
+  }
+  verificarLimiteIA(ip);
+  // Baixa as imagens por URL em paralelo, mantendo a ordem; as que falham ficam de fora
+  const baixadas = await Promise.all(urls.map(async u => {
+    if (typeof u !== 'string' || u.length > 2000) return null;
+    try {
+      const r = await buscaSegura(u, { tipo: 'imagem', max: MAX_IMAGEM });
+      const declarado = r.contentType.split(';')[0].trim();
+      if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(declarado)) return null;
+      const real = tipoPorBytes(r.corpo);
+      if (!real || r.corpo.length > MAX_IMG_IA) return null;
+      return { media_type: real, data: r.corpo.toString('base64') };
+    } catch { return null; }
+  }));
+  for (const b of baixadas) {
+    if (!b) continue;
+    if (totalImg + b.data.length > MAX_TOTAL_IMG_IA) continue;
+    totalImg += b.data.length;
+    blocos.push({ type: 'image', source: { type: 'base64', media_type: b.media_type, data: b.data } });
+  }
+  blocos.push({ type: 'text', text: prompt });
+  const modelo = c.nivel === 'rapido' ? MODELO_RAPIDO : MODELO_PADRAO;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TEMPO_IA);
+  let resp;
+  try {
+    resp = await fetch(ANTHROPIC_URL, {
+      method: 'POST', signal: ctrl.signal,
+      headers: { 'x-api-key': CHAVE, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: modelo, max_tokens: 4096, messages: [{ role: 'user', content: blocos }] })
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    if (ctrl.signal.aborted) throw new ErroApi(504, 'tempo');
+    console.error('anthropic: falha de rede');
+    throw new ErroApi(502, 'ia');
+  }
+  let dados = null;
+  try { dados = await resp.json(); } catch { dados = null; }
+  clearTimeout(timer);
+  if (!resp.ok) {
+    console.error('anthropic: status', resp.status, 'tipo', dados && dados.error && dados.error.type);
+    if (resp.status === 429 || resp.status === 529) throw new ErroApi(429, 'limite');
+    if (resp.status === 401 || resp.status === 403) throw new ErroApi(503, 'sem_chave');
+    throw new ErroApi(502, 'ia');
+  }
+  const texto = (dados && Array.isArray(dados.content) ? dados.content : []).filter(b => b && b.type === 'text').map(b => b.text).join('');
+  if (!texto) throw new ErroApi(502, 'ia');
+  enviarJson(req, res, 200, { texto, imagensUsadas: blocos.length - 1 });
+}
+
+async function rotaPagina(req, res, ip) {
+  const c = await lerJson(req);
+  if (typeof c.url !== 'string' || c.url.length > 2000) throw new ErroApi(400, 'url_invalida');
+  validarUrl(c.url);
+  verificarLimitePaginas(ip);
+  const r = await buscaSegura(c.url, { tipo: 'pagina', max: MAX_PAGINA });
+  if (r.contentType && !/html|xml|text\/plain/.test(r.contentType)) throw new ErroApi(422, 'sem_conteudo');
+  const html = decodificarHtml(r.corpo, r.contentType);
+  const dados = extrair(html, r.urlFinal);
+  if (pareceDesafio(html, dados.titulo, dados.texto)) throw new ErroApi(502, 'bloqueado');
+  const textoUtil = dados.texto.length >= 200;
+  if (!dados.titulo && !dados.produtos.length && !textoUtil) throw new ErroApi(422, 'sem_conteudo');
+  if (dados.tipo === 'desconhecido' && !textoUtil && !dados.imagens.length && !dados.produtos.length) throw new ErroApi(422, 'sem_conteudo');
+  enviarJson(req, res, 200, dados);
+}
+
+async function rotaImagem(req, res, ip, u) {
+  const alvo = u.searchParams.get('url') || '';
+  if (!alvo || alvo.length > 2000) throw new ErroApi(400, 'url_invalida');
+  validarUrl(alvo);
+  verificarLimitePaginas(ip);
+  const r = await baixarImagem(alvo);
+  const tipo = tipoPorBytes(r.corpo) || r.contentType.split(';')[0].trim();
+  res.writeHead(200, Object.assign({
+    'Content-Type': tipo, 'Content-Length': r.corpo.length,
+    'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'"
+  }, corsHeaders(req)));
+  res.end(r.corpo);
+}
+
+const servidor = http.createServer(async (req, res) => {
+  const inicio = Date.now();
+  const ip = ipDe(req);
+  let u;
+  try { u = new URL(req.url, 'http://x'); } catch { u = new URL('http://x/'); }
+  res.on('finish', () => { console.log(req.method, u.pathname, res.statusCode, (Date.now() - inicio) + 'ms'); });
+  try {
+    const origem = req.headers.origin;
+    if (req.method === 'OPTIONS') {
+      if (!origem || !origemPermitida(origem)) { res.writeHead(403, { 'Vary': 'Origin' }); res.end(); return; }
+      res.writeHead(204, {
+        'Access-Control-Allow-Origin': origem, 'Vary': 'Origin',
+        'Access-Control-Allow-Methods': 'GET,POST', 'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Max-Age': '600'
+      });
+      res.end();
+      return;
+    }
+    if (req.method === 'POST' && !origemPermitida(origem)) throw new ErroApi(403, 'origem');
+    if (req.method === 'GET' && origem && !origemPermitida(origem) && u.pathname !== '/health') throw new ErroApi(403, 'origem');
+
+    if (req.method === 'GET' && u.pathname === '/health') return enviarJson(req, res, 200, { ok: true, ia: !!CHAVE });
+    if (req.method === 'POST' && u.pathname === '/api/ia') return await rotaIA(req, res, ip);
+    if (req.method === 'POST' && u.pathname === '/api/pagina') return await rotaPagina(req, res, ip);
+    if (req.method === 'GET' && u.pathname === '/api/imagem') return await rotaImagem(req, res, ip, u);
+    throw new ErroApi(404, 'nao_encontrado');
+  } catch (e) {
+    enviarErro(req, res, e);
+  }
+});
+process.on('unhandledRejection', e => { console.error('promessa rejeitada:', e && e.name); });
+servidor.requestTimeout = 180000;
+servidor.headersTimeout = 30000;
+servidor.listen(PORT, '0.0.0.0', () => {
+  console.log('guarda-roupa-api na porta', PORT, '| IA', CHAVE ? 'configurada' : 'sem chave', '| origens', ORIGENS.join(', '), PERMITIR_LOCAL ? '| PERMITIR_LOCAL ligado' : '');
+});
