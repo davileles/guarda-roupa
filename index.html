@@ -3300,7 +3300,26 @@ function normalizarLink(v) {
 }
 function normProdutoLoja(p) {
   p = p && typeof p === 'object' ? p : {};
-  return { nome: str(p.nome, 160), url: urlOk(p.url), imagem: urlOk(p.imagem), preco: str(p.preco, 40) };
+  return {
+    nome: str(p.nome, 160), url: urlOk(p.url), imagem: urlOk(p.imagem), preco: str(p.preco, 40),
+    cor: str(p.cor, 60), precoDe: str(p.precoDe, 40), tamanhos: arr(p.tamanhos).map(t => str(t, 20)).filter(Boolean).slice(0, 20)
+  };
+}
+// Nome com a cor ao lado ("Camiseta · Verde"), quando a cor não está no nome
+const semAcentoTxt = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+function nomeComCor(nome, cor) {
+  const n = str(nome, 160), c = str(cor, 60);
+  if (!c || semAcentoTxt(n).includes(semAcentoTxt(c))) return n;
+  return n ? n + ' · ' + c : c;
+}
+// Hex de um nome de cor pelas cores que o app já conhece (ficha e peças); '' se não souber
+function hexDaCor(nome) {
+  const k = slug(nome || '');
+  if (!nome || k === 'x') return '';
+  const a = S.fd.analise;
+  const fontes = [...(a ? [...a.paleta, ...arr(a.neutros), ...a.evitar] : []), ...S.items.flatMap(i => i.data.cores)];
+  const c = fontes.find(c => c && c.hex && c.nome && slug(c.nome) === k);
+  return c ? c.hex : '';
 }
 function normPagina(d) {
   if (!d || typeof d !== 'object') return null;
@@ -3309,8 +3328,13 @@ function normPagina(d) {
     tipo: ['produto', 'lista', 'desconhecido'].includes(d.tipo) ? d.tipo : 'desconhecido',
     titulo: str(d.titulo, 300), descricao: str(d.descricao, 1500), preco: str(d.preco, 40), marca: str(d.marca, 120),
     imagens: arr(d.imagens).map(x => urlOk(x)).filter(Boolean).slice(0, 6),
-    produtos: arr(d.produtos).map(normProdutoLoja).filter(p => p.url && (p.nome || p.imagem)).slice(0, 48),
-    texto: typeof d.texto === 'string' ? d.texto.slice(0, 6000) : ''
+    produtos: arr(d.produtos).map(normProdutoLoja).filter(p => p.url && (p.nome || p.imagem)).slice(0, d.fonte === 'shopify' ? 150 : 48),
+    texto: typeof d.texto === 'string' ? d.texto.slice(0, 6000) : '',
+    fonte: d.fonte === 'shopify' ? 'shopify' : 'html',
+    totalNaLoja: Number.isInteger(d.totalNaLoja) && d.totalNaLoja > 0 ? d.totalNaLoja : 0,
+    cor: str(d.cor, 60),
+    cores: arr(d.cores).map(c => str(c, 60)).filter(Boolean).slice(0, 30),
+    tamanhos: arr(d.tamanhos).map(t => str(t, 20)).filter(Boolean).slice(0, 20)
   };
 }
 async function analisarLink(alvo, forcarProduto) {
@@ -3335,7 +3359,7 @@ async function analisarLink(alvo, forcarProduto) {
 }
 async function avaliarPagina(p, url, signal, etapa, manterGarimpo) {
   const A = S.av;
-  A.pagina = { url: p.urlFinal || url, titulo: p.titulo, preco: p.preco, marca: p.marca, imagem: p.imagens[0] || '' };
+  A.pagina = { url: p.urlFinal || url, titulo: p.titulo, preco: p.preco, marca: p.marca, imagem: p.imagens[0] || '', cor: p.cor, cores: p.cores, tamanhos: p.tamanhos };
   A.resultado = null;
   A.guardado = false;
   if (!manterGarimpo) A.garimpo = null;
@@ -3343,7 +3367,13 @@ async function avaliarPagina(p, url, signal, etapa, manterGarimpo) {
   const perfil = perfilAvaliacao();
   const tenho = pecasTenho();
   const fotos = p.imagens.slice(0, 2);
-  const extra = ` Dados lidos da página da loja: título: ${JSON.stringify(p.titulo)}; preço: ${JSON.stringify(p.preco || 'não informado')}; marca: ${JSON.stringify(p.marca || 'não informada')}; descrição: ${JSON.stringify(p.descricao.slice(0, 1500))}; texto da página: ${JSON.stringify(p.texto.slice(0, 3000))}.${fotos.length ? ' As imagens anexas são fotos do produto na loja.' : ''}`;
+  const outras = p.cores.filter(c => slug(c) !== slug(p.cor));
+  const variante = [
+    p.cor ? `Cor desta variante: ${JSON.stringify(p.cor)}.` : '',
+    outras.length ? `Outras cores do modelo: ${JSON.stringify(outras.join(', '))}.` : '',
+    p.tamanhos.length ? `Tamanhos disponíveis: ${JSON.stringify(p.tamanhos.join(', '))}.` : ''
+  ].filter(Boolean).join(' ');
+  const extra = ` Dados lidos da página da loja: título: ${JSON.stringify(p.titulo)}; preço: ${JSON.stringify(p.preco || 'não informado')}; marca: ${JSON.stringify(p.marca || 'não informada')}; descrição: ${JSON.stringify(p.descricao.slice(0, 1500))}; texto da página: ${JSON.stringify(p.texto.slice(0, 3000))}.${variante ? ' ' + variante : ''}${fotos.length ? ' As imagens anexas são fotos do produto na loja.' : ''}`;
   const prompt = promptAvaliacao(perfil, tenho, 'sem descrição digitada', extra);
   const r = await ia.json(prompt, { nivel: 'padrao', urlsImagem: fotos, signal });
   const res = normResultado(r, new Set(tenho.map(t => t.id)));
@@ -3360,14 +3390,25 @@ async function garimpar(p, url, signal, etapa) {
   const A = S.av;
   const produtos = p.produtos;
   A.pagina = null; A.resultado = null; A.guardado = false;
-  A.garimpo = { url: p.urlFinal || url, total: produtos.length, resumo: '', escolhas: [], guardados: [], pronto: false };
+  A.garimpo = { url: p.urlFinal || url, total: produtos.length, fonte: p.fonte, totalNaLoja: p.totalNaLoja, resumo: '', escolhas: [], guardados: [], pronto: false };
   const g = A.garimpo;
   etapa('Escolhendo candidatos…');
   const perfil = perfilAvaliacao();
-  const lista = produtos.map((x, i) => [i, x.nome, x.preco || '']);
+  const comCor = produtos.some(x => x.cor);
+  const comTam = produtos.some(x => x.tamanhos.length);
+  const lista = produtos.map((x, i) => {
+    const o = { i, nome: x.nome, preco: x.preco || '' };
+    if (x.cor) o.cor = x.cor;
+    if (x.tamanhos.length) o.tamanhos = x.tamanhos;
+    return o;
+  });
   const foco = str(A.foco, 120);
   const txtFoco = foco ? ` A pessoa procura especificamente: ${JSON.stringify(foco)}. Priorize isso.` : '';
-  const pTriagem = `Você é um consultor de estilo fazendo a triagem de uma página de loja. Perfil da pessoa: ${JSON.stringify(perfil)}.${txtFoco} Produtos da página (índice, nome, preço): ${JSON.stringify(lista)}. Escolha até 8 que mais têm chance de servir bem a essa pessoa em cor, modelo e ocasião, sem repetir variações do mesmo produto. Responda APENAS com JSON: {"indices":[números]}`;
+  const txtCor = comCor
+    ? ' Cada item é um produto em uma cor específica. Considere a cor de cada item em relação à paleta da pessoa. Pode escolher mais de uma cor do mesmo modelo se ambas servirem, mas no máximo 2 cores por modelo.'
+    : ' Não repita variações do mesmo produto.';
+  const txtTam = comTam && perfil.tamanhos && Object.keys(perfil.tamanhos).length ? ' Os tamanhos listados em cada item são os disponíveis; evite itens que não tenham o tamanho da pessoa.' : '';
+  const pTriagem = `Você é um consultor de estilo fazendo a triagem de uma página de loja. Perfil da pessoa: ${JSON.stringify(perfil)}.${txtFoco} Produtos da página (i = índice${comCor ? ', cor' : ''}${comTam ? ', tamanhos disponíveis' : ''}): ${JSON.stringify(lista)}. Escolha até 8 que mais têm chance de servir bem a essa pessoa em cor, modelo e ocasião.${txtCor}${txtTam} Responda APENAS com JSON: {"indices":[números]}`;
   const t = await ia.json(pTriagem, { nivel: 'rapido', signal });
   let idx = uniq(arr(t && t.indices).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < produtos.length)).slice(0, 8);
   if (!idx.length) {
@@ -3379,9 +3420,9 @@ async function garimpar(p, url, signal, etapa) {
   const urls = cands.map(c => c.imagem).filter(Boolean);
   etapa('Olhando as fotos…');
   const tenho = pecasTenho().map(x => ({ id: x.id, nome: x.nome, categoria: x.categoria, cores: x.cores }));
-  const listaC = cands.map((c, i) => [i, c.nome, c.preco || '']);
+  const listaC = cands.map((c, i) => comCor ? [i, c.nome, c.cor || '', c.preco || ''] : [i, c.nome, c.preco || '']);
   const semFoto = urls.length < cands.length ? ` Só os ${urls.length} primeiros candidatos têm foto anexa; os demais avalie pelo nome.` : '';
-  const pRank = `Você é um consultor de estilo. Perfil: ${JSON.stringify(perfil)}.${txtFoco} Peças que a pessoa já tem: ${JSON.stringify(tenho)}. Candidatos, na mesma ordem das imagens anexas (índice, nome, preço): ${JSON.stringify(listaC)}.${semFoto} Se alguma foto não vier, apoie-se no nome. Avalie cada um olhando a foto e escolha os melhores, no máximo 5, do melhor para o pior. Para cada escolha, monte em 'look' um look completo com o produto e peças que a pessoa já tem (parte de cima, parte de baixo e calçado, se houver), sem contar o produto novo entre os ids. Seja franco; se nenhum servir, devolva lista vazia e explique em 'resumo'. Responda APENAS com JSON: {"resumo":"1 a 2 frases","escolhas":[{"indice":0,"nota":0,"porque":"1 frase sobre cor e modelo","tamanho":"que tamanho pedir, se der para dizer","look":{"titulo":"","itemIds":["ids de peças que a pessoa já tem que fecham um look com este produto"]}}]}`;
+  const pRank = `Você é um consultor de estilo. Perfil: ${JSON.stringify(perfil)}.${txtFoco} Peças que a pessoa já tem: ${JSON.stringify(tenho)}. Candidatos, na mesma ordem das imagens anexas (${comCor ? 'índice, nome, cor, preço' : 'índice, nome, preço'}): ${JSON.stringify(listaC)}.${comCor ? ' Cada candidato é o produto naquela cor; a cor conta na avaliação.' : ''}${semFoto} Se alguma foto não vier, apoie-se no nome. Avalie cada um olhando a foto e escolha os melhores, no máximo 5, do melhor para o pior. Para cada escolha, monte em 'look' um look completo com o produto e peças que a pessoa já tem (parte de cima, parte de baixo e calçado, se houver), sem contar o produto novo entre os ids. Seja franco; se nenhum servir, devolva lista vazia e explique em 'resumo'. Responda APENAS com JSON: {"resumo":"1 a 2 frases","escolhas":[{"indice":0,"nota":0,"porque":"1 frase sobre cor e modelo","tamanho":"que tamanho pedir, se der para dizer","look":{"titulo":"","itemIds":["ids de peças que a pessoa já tem que fecham um look com este produto"]}}]}`;
   const r = await ia.json(pRank, { nivel: 'padrao', urlsImagem: urls, signal });
   if (!r || typeof r !== 'object') { S.erros.link = MSG_FALHA_IA; return; }
   const tenhoIds = new Set(tenho.map(x => x.id));
@@ -3418,18 +3459,22 @@ function linkLoja(url, id) {
   return h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener noreferrer nofollow', referrerpolicy: 'no-referrer', id }, 'Abrir na loja');
 }
 function cartaoLoja(p) {
+  const outras = arr(p.cores).filter(c => slug(c) !== slug(p.cor || ''));
   return h('section', { class: 'bloco cartao-loja', id: 'av-loja', 'aria-label': 'Produto da loja' },
     h('div', { class: 'loja' },
       h('div', { class: 'loja-foto' }, imgLoja(p.imagem, p.titulo)),
       h('div', { class: 'loja-dados' },
-        h('p', { class: 'loja-nome' }, p.titulo || 'Produto'),
+        h('p', { class: 'loja-nome' }, nomeComCor(p.titulo, p.cor) || 'Produto'),
         p.marca ? h('p', { class: 'loja-meta' }, p.marca) : null,
-        p.preco ? h('p', { class: 'preco' }, p.preco) : null)));
+        p.preco ? h('p', { class: 'preco' }, p.preco) : null,
+        outras.length ? h('p', { class: 'loja-meta', id: 'av-loja-cores' }, 'Também em: ' + outras.join(', ')) : null)));
 }
 function blocoGarimpo(g) {
   const sec = h('section', { class: 'bloco', 'aria-labelledby': 'gp-titulo' },
     h('h2', { class: 'secao', id: 'gp-titulo' }, 'Garimpo da página'),
-    h('p', {}, 'Encontrei ' + g.total + (g.total === 1 ? ' produto' : ' produtos') + ' nesta página.'));
+    h('p', { id: 'gp-status' }, g.fonte === 'shopify'
+      ? 'Encontrei ' + g.total + (g.total === 1 ? ' opção' : ' opções') + ', contando as cores.' + (g.totalNaLoja > g.total ? ' A coleção tem ' + g.totalNaLoja + '; avaliei as primeiras ' + g.total + '.' : '')
+      : 'Encontrei ' + g.total + (g.total === 1 ? ' produto' : ' produtos') + ' nesta página.'));
   if (g.resumo) sec.append(h('p', {}, g.resumo));
   if (g.pronto && !g.escolhas.length) sec.append(h('p', { class: 'ajuda' }, 'Nenhum produto desta página parece servir bem para você.'));
   if (g.escolhas.length) sec.append(h('div', { class: 'achados' }, g.escolhas.map((e, i) => cartaoAchado(e, i, g))));
@@ -3488,7 +3533,9 @@ function dadosAchado(e) {
     e.tamanho ? 'Tamanho: ' + e.tamanho + '.' : '',
     e.produto.preco ? 'Preço: ' + e.produto.preco + '.' : ''
   ].filter(Boolean).join(' ');
-  return { nome: e.produto.nome || 'Peça garimpada', imagem: e.produto.imagem, link: e.produto.url, preco: e.produto.preco, obs, porque: e.porque };
+  const p = e.produto;
+  const hex = p.cor ? hexDaCor(p.cor) : '';
+  return { nome: nomeComCor(p.nome, p.cor) || 'Peça garimpada', cores: hex ? [{ nome: p.cor, hex }] : [], imagem: p.imagem, link: p.url, preco: p.preco, obs, porque: e.porque };
 }
 function cartaoAchado(e, i, g) {
   const p = e.produto;
@@ -3497,12 +3544,13 @@ function cartaoAchado(e, i, g) {
     h('div', { class: 'loja' },
       h('div', { class: 'loja-foto' }, imgLoja(p.imagem, p.nome)),
       h('div', { class: 'loja-dados' },
-        h('p', { class: 'loja-nome' }, (i + 1) + '. ' + (p.nome || 'Produto')),
+        h('p', { class: 'loja-nome' }, (i + 1) + '. ' + (nomeComCor(p.nome, p.cor) || 'Produto')),
         p.preco ? h('p', { class: 'preco' }, p.preco) : null,
+        p.precoDe && p.precoDe !== p.preco ? h('p', { class: 'loja-meta precos' }, h('s', {}, h('span', { class: 'sr' }, 'Antes '), p.precoDe)) : null,
         e.nota !== null ? h('p', { class: 'nota-p', 'aria-label': 'Nota ' + e.nota + ' de 10' }, String(e.nota).replace('.', ','), h('small', {}, '/10')) : null)),
     e.porque ? h('div', { class: 'par' }, h('b', {}, 'Por quê'), h('span', {}, e.porque)) : null,
     e.tamanho ? h('div', { class: 'par' }, h('b', {}, 'Tamanho'), h('span', {}, e.tamanho)) : null,
-    blocoLookNovo({ imagem: p.imagem, nome: p.nome || 'Produto', hex: '' }, e.look, 'gp-' + i, !!(e.lookId && S.looks.some(l => l.id === e.lookId)), () => salvarLookCompra(e, dadosAchado(e))),
+    blocoLookNovo({ imagem: p.imagem, nome: nomeComCor(p.nome, p.cor) || 'Produto', hex: p.cor ? hexDaCor(p.cor) : '' }, e.look, 'gp-' + i, !!(e.lookId && S.looks.some(l => l.id === e.lookId)), () => salvarLookCompra(e, dadosAchado(e))),
     h('div', { class: 'acoes' },
       linkLoja(p.url, 'gp-abrir-' + i),
       h('button', { type: 'button', class: 'btn', id: 'gp-guardar-' + i, disabled: guardado || S.av.guardando, onclick: act(() => guardarAchado(i)) }, guardado ? 'Guardado na lista de desejos' : 'Guardar na lista de desejos'),
@@ -3680,7 +3728,7 @@ function snapshot() {
     chat: { msgs: S.chat.msgs.slice(-40), rascunho: S.chat.rascunho },
     av: {
       desc: S.av.desc, resultado: S.av.resultado, link: S.av.link, foco: S.av.foco, pagina: S.av.pagina,
-      garimpo: S.av.garimpo ? { url: S.av.garimpo.url, total: S.av.garimpo.total, resumo: S.av.garimpo.resumo, escolhas: S.av.garimpo.escolhas, guardados: S.av.garimpo.guardados, pronto: S.av.garimpo.pronto } : null
+      garimpo: S.av.garimpo ? { url: S.av.garimpo.url, total: S.av.garimpo.total, fonte: S.av.garimpo.fonte, totalNaLoja: S.av.garimpo.totalNaLoja, resumo: S.av.garimpo.resumo, escolhas: S.av.garimpo.escolhas, guardados: S.av.garimpo.guardados, pronto: S.av.garimpo.pronto } : null
     },
     abertos: [...S.abertos]
   };
@@ -3768,13 +3816,14 @@ function restaurar(d) {
     S.av.foco = str(d.av.foco, 120);
     const pg = d.av.pagina;
     if (pg && typeof pg === 'object') {
-      S.av.pagina = { url: urlOk(pg.url), titulo: str(pg.titulo, 300), preco: str(pg.preco, 40), marca: str(pg.marca, 120), imagem: urlOk(pg.imagem) };
+      S.av.pagina = { url: urlOk(pg.url), titulo: str(pg.titulo, 300), preco: str(pg.preco, 40), marca: str(pg.marca, 120), imagem: urlOk(pg.imagem), cor: str(pg.cor, 60), cores: arr(pg.cores).map(c => str(c, 60)).filter(Boolean).slice(0, 30), tamanhos: arr(pg.tamanhos).map(t => str(t, 20)).filter(Boolean).slice(0, 20) };
     }
     const g = d.av.garimpo;
     if (g && typeof g === 'object') {
       const nota = v => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(10, v)) : null;
       S.av.garimpo = {
-        url: urlOk(g.url), total: Number.isInteger(g.total) && g.total >= 0 ? g.total : 0, resumo: str(g.resumo, 500), pronto: g.pronto === true,
+        url: urlOk(g.url), total: Number.isInteger(g.total) && g.total >= 0 ? g.total : 0,
+        fonte: g.fonte === 'shopify' ? 'shopify' : 'html', totalNaLoja: Number.isInteger(g.totalNaLoja) && g.totalNaLoja > 0 ? g.totalNaLoja : 0, resumo: str(g.resumo, 500), pronto: g.pronto === true,
         guardados: arr(g.guardados).map(x => urlOk(x)).filter(Boolean),
         escolhas: arr(g.escolhas).slice(0, 5).map(e => e && typeof e === 'object' ? {
           produto: normProdutoLoja(e.produto), nota: nota(e.nota), porque: str(e.porque, 300), tamanho: str(e.tamanho, 120),

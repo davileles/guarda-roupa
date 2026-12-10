@@ -22,6 +22,8 @@ const MAX_CORPO = 12 * 1024 * 1024;
 const MAX_PROMPT = 200 * 1024;
 const MAX_PAGINA = 3 * 1024 * 1024;
 const MAX_IMAGEM = 5 * 1024 * 1024;
+const MAX_JSON_COLECAO = 6 * 1024 * 1024;
+const MAX_JSON_PRODUTO = 2 * 1024 * 1024;
 const MAX_IMG_IA = Math.floor(3.75 * 1024 * 1024); // base64 fica abaixo de 5 MB, o teto por imagem da API
 const MAX_TOTAL_IMG_IA = 20 * 1024 * 1024;
 const TEMPO_BUSCA = 12000;
@@ -166,12 +168,13 @@ async function lerCorpoLimitado(resp, max, ctrl) {
   }
   return Buffer.concat(partes);
 }
-async function buscaSegura(urlBruta, { tipo = 'pagina', max = MAX_PAGINA } = {}) {
+async function buscaSegura(urlBruta, { tipo = 'pagina', max = MAX_PAGINA, tempo = TEMPO_BUSCA } = {}) {
   let u = validarUrl(urlBruta);
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TEMPO_BUSCA);
+  const timer = setTimeout(() => ctrl.abort(), tempo);
   const accept = tipo === 'imagem'
     ? 'image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8'
+    : tipo === 'json' ? 'application/json,text/javascript;q=0.9,*/*;q=0.5'
     : 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
   try {
     for (let salto = 0; salto <= 4; salto++) {
@@ -365,6 +368,29 @@ function textoVisivel(html) {
   s = decodificarEntidades(s).replace(/[ \t\r\f\v ]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/\n{2,}/g, '\n').trim();
   return s.slice(0, 6000);
 }
+// Rótulos de cor em cartões de vitrine (só para completar o campo cor; compostos antes dos simples)
+const semAcento = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const CORES_ROTULO = ['azul midnight', 'azul marinho', 'azul claro', 'azul royal', 'verde militar', 'verde musgo', 'verde oliva', 'cinza mescla', 'off white', 'off-white',
+  'preto', 'branco', 'cinza', 'grafite', 'azul', 'marinho', 'verde', 'vinho', 'bordô', 'vermelho', 'rosa', 'bege', 'caqui', 'caramelo', 'marrom', 'amarelo', 'mostarda', 'laranja', 'roxo', 'lilás'];
+const CORES_RE = CORES_ROTULO.map(c => ({ rotulo: c === 'off-white' ? 'off white' : c, re: new RegExp('(^|[^a-z0-9])' + semAcento(c).replace(/[-\s]/g, '[-\\s]') + '(?![a-z0-9])', 'g') }));
+const iniciais = s => s.replace(/(^|\s)\S/g, x => x.toUpperCase());
+function corDoRotulo(textos, nome) {
+  let t = ' ' + semAcento(textos.filter(Boolean).join(' ')) + ' ';
+  const achadas = new Set();
+  for (const c of CORES_RE) {
+    c.re.lastIndex = 0;
+    if (!c.re.test(t)) continue;
+    achadas.add(c.rotulo);
+    c.re.lastIndex = 0;
+    t = t.replace(c.re, '$1 ');
+  }
+  if (achadas.size !== 1) return ''; // nenhuma ou várias (amostras de cor): não arrisca
+  const cor = [...achadas][0];
+  const n = ' ' + semAcento(nome) + ' ';
+  if (CORES_RE.find(c => c.rotulo === cor).re.test(n)) return '';
+  for (const c of CORES_RE) c.re.lastIndex = 0;
+  return iniciais(cor);
+}
 const RUIDO_HREF = /(login|entrar|carrinho|cart|checkout|conta|account|minha-conta|wishlist|favorito|ajuda|help|atendimento|politica|privacy|termos|blog|instagram|facebook|twitter|youtube|whatsapp|tiktok|pinterest)/i;
 function pareceProduto(href, base) {
   try {
@@ -399,7 +425,9 @@ function produtosHeuristica(html, base) {
     if (!nome) nome = depois.split(/R\$/)[0].trim().slice(0, 120);
     const preco = ((textoDentro.match(RE_PRECO) || depois.match(RE_PRECO) || [''])[0]).replace(/\s+/g, ' ');
     if (!nome && !imagem) continue;
-    out.push({ nome: nome.slice(0, 160), url, imagem, preco });
+    let cor = '';
+    try { cor = corDoRotulo([textoDentro, ia.alt, at.title, ia.title], nome); } catch { cor = ''; }
+    out.push({ nome: nome.slice(0, 160), url, imagem, preco, cor });
   }
   return out;
 }
@@ -440,9 +468,10 @@ function extrair(html, urlFinal) {
   const porUrl = new Map(heur.map(p => [p.url, p]));
   for (const p of itensLista) {
     const hh = porUrl.get(p.url);
-    if (hh) { if (!p.imagem) p.imagem = hh.imagem; if (!p.preco) p.preco = hh.preco; if (!p.nome) p.nome = hh.nome; }
+    if (hh) { if (!p.imagem) p.imagem = hh.imagem; if (!p.preco) p.preco = hh.preco; if (!p.nome) p.nome = hh.nome; if (!p.cor && hh.cor && !semAcento(p.nome).includes(semAcento(hh.cor))) p.cor = hh.cor; }
   }
-  let produtos = dedup([...itensLista, ...heur].filter(p => p.url), p => p.url).slice(0, 48);
+  let produtos = dedup([...itensLista, ...heur].filter(p => p.url), p => p.url).slice(0, 48)
+    .map(p => Object.assign(p, { cor: p.cor || '', tamanhos: Array.isArray(p.tamanhos) ? p.tamanhos : [] }));
 
   const ogType = (metas['og:type'] || '').toLowerCase();
   let titulo = '', descricao = '', preco = '', marca = '', imagens = [];
@@ -482,6 +511,150 @@ function pareceDesafio(html, titulo, texto) {
   if (/^(just a moment|attention required|um momento|access denied|acesso negado|verify you are human|are you a robot)/i.test(titulo)) return true;
   if (texto.length < 1500 && /captcha/i.test(html)) return true;
   return false;
+}
+
+/* ---------- Limpeza de URL ---------- */
+// Tira parâmetros de rastreio e o fragmento; o resto da query fica como veio (mesma codificação)
+const RASTREIO = /^(_gl|_ga|_gcl_.*|gclid|gbraid|wbraid|fbclid|msclkid|utm_.*|mc_cid|mc_eid|srsltid|igshid|ttclid)$/i;
+function limparUrl(bruta) {
+  const u = new URL(String(bruta));
+  u.hash = '';
+  if (u.search) {
+    const partes = u.search.slice(1).split('&').filter(par => {
+      if (!par) return false;
+      let k = par.split('=')[0];
+      try { k = decodeURIComponent(k.replace(/\+/g, ' ')); } catch {}
+      return !RASTREIO.test(k);
+    });
+    u.search = partes.length ? '?' + partes.join('&') : '';
+  }
+  return u.href;
+}
+
+/* ---------- Shopify: catálogo estruturado ---------- */
+const NOMES_OPCAO_COR = ['cor', 'cores', 'color', 'colour', 'colors'];
+const NOMES_OPCAO_TAM = ['tamanho', 'tam', 'size', 'numeracao'];
+const MAX_SHOPIFY = 150;
+const arr = v => Array.isArray(v) ? v : [];
+function reaisBR(n) { return 'R$ ' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function numeroPreco(v, centavos) {
+  const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return centavos ? n / 100 : n;
+}
+function imagemShopify(x, origem) {
+  const src = typeof x === 'string' ? x : x && typeof x === 'object' ? x.src || x.url || '' : '';
+  if (typeof src !== 'string' || !src) return '';
+  const a = absoluta(src.startsWith('//') ? 'https:' + src : src, origem);
+  return a ? a.replace(/^http:/i, 'https:') : '';
+}
+// Descobre as opções de cor e de tamanho: { cor: {pos, valores}, tam: {pos} } (pos = 1..3)
+function opcoesShopify(prod) {
+  const out = { cor: null, tam: null };
+  arr(prod.options).forEach((o, i) => {
+    if (!o || typeof o !== 'object') return;
+    const nome = semAcento(o.name);
+    const pos = Number.isInteger(o.position) && o.position >= 1 && o.position <= 3 ? o.position : i + 1;
+    const valores = arr(o.values).filter(v => typeof v === 'string' && v.trim()).map(v => v.trim());
+    if (!out.cor && NOMES_OPCAO_COR.includes(nome)) out.cor = { pos, valores };
+    else if (!out.tam && NOMES_OPCAO_TAM.includes(nome)) out.tam = { pos, valores };
+  });
+  return out;
+}
+const valorOpcao = (v, pos) => v && typeof v['option' + pos] === 'string' ? v['option' + pos].trim() : '';
+function tamanhosDisponiveis(variantes, op) {
+  if (!op.tam) return [];
+  const disp = new Set(variantes.filter(v => v.available === true).map(v => valorOpcao(v, op.tam.pos)).filter(Boolean));
+  const ordem = op.tam.valores.filter(t => disp.has(t));
+  for (const t of disp) if (!ordem.includes(t)) ordem.push(t);
+  return ordem.slice(0, 20);
+}
+// Uma entrada por (produto, cor), na ordem da coleção
+function entradasShopify(prod, origem, soDisponiveis) {
+  if (!prod || typeof prod !== 'object' || typeof prod.handle !== 'string' || !prod.handle) return [];
+  const variantes = arr(prod.variants).filter(v => v && typeof v === 'object');
+  const imagens = arr(prod.images).filter(x => x && typeof x === 'object');
+  const op = opcoesShopify(prod);
+  let cores = op.cor ? (op.cor.valores.length ? op.cor.valores : [...new Set(variantes.map(v => valorOpcao(v, op.cor.pos)).filter(Boolean))]) : [''];
+  if (!cores.length) cores = [''];
+  const varias = cores.length > 1;
+  const base = origem + '/products/' + encodeURIComponent(prod.handle).replace(/%2F/gi, '/');
+  const out = [];
+  for (const cor of cores) {
+    const vs = cor ? variantes.filter(v => valorOpcao(v, op.cor.pos) === cor) : variantes;
+    if (!vs.length && variantes.length) continue;
+    const disponivel = vs.some(v => v.available === true);
+    if (soDisponiveis && !disponivel) continue;
+    const ids = new Set(vs.map(v => v.id));
+    let imagem = '';
+    for (const v of vs) { imagem = imagemShopify(v.featured_image, origem); if (imagem) break; }
+    if (!imagem) { const im = imagens.find(x => arr(x.variant_ids).some(id => ids.has(id))); if (im) imagem = imagemShopify(im, origem); }
+    if (!imagem) imagem = imagemShopify(imagens[0] || prod.image, origem);
+    const comPreco = (disponivel ? vs.filter(v => v.available === true) : vs).map(v => ({ v, p: numeroPreco(v.price) })).filter(x => x.p !== null);
+    const menor = comPreco.sort((a, b) => a.p - b.p)[0];
+    const de = menor ? numeroPreco(menor.v.compare_at_price) : null;
+    const primeiraDisp = vs.find(v => v.available === true) || vs[0];
+    out.push({
+      nome: limpar(prod.title || '', 160), cor: limpar(cor, 60),
+      url: varias && primeiraDisp && primeiraDisp.id != null ? base + '?variant=' + encodeURIComponent(String(primeiraDisp.id)) : base,
+      imagem, preco: menor ? reaisBR(menor.p) : '', precoDe: menor && de !== null && de > menor.p ? reaisBR(de) : '',
+      tamanhos: tamanhosDisponiveis(vs, op), disponivel, marca: limpar(prod.vendor || '', 120)
+    });
+  }
+  return out;
+}
+async function lerJsonRemoto(url, max, tempo) {
+  const r = await buscaSegura(url, { tipo: 'json', max, tempo });
+  return JSON.parse(r.corpo.toString('utf8'));
+}
+// Coleção Shopify por /collections/<handle>/products.json; null quando não der (cai no HTML)
+async function colecaoShopify(urlLimpa) {
+  const u = new URL(urlLimpa);
+  if (/\/products\//i.test(u.pathname)) return null;
+  const m = u.pathname.match(/^(.*?\/collections\/[^/]+)/i);
+  if (!m || /\.(json|js|xml|atom|oembed)$/i.test(m[1])) return null;
+  const caminho = m[1];
+  const handle = (() => { try { return decodeURIComponent(caminho.slice(caminho.lastIndexOf('/') + 1)); } catch { return caminho.slice(caminho.lastIndexOf('/') + 1); } })();
+  const soDisponiveis = u.searchParams.get('filter.v.availability') === '1';
+  const produtos = [];
+  for (let pagina = 1; pagina <= 2; pagina++) {
+    let dados;
+    try { dados = await lerJsonRemoto(u.origin + caminho + '/products.json?limit=250&page=' + pagina, MAX_JSON_COLECAO); }
+    catch { if (pagina === 1) return null; break; }
+    if (!dados || typeof dados !== 'object' || !Array.isArray(dados.products)) { if (pagina === 1) return null; break; }
+    produtos.push(...dados.products);
+    if (dados.products.length < 250) break;
+  }
+  const entradas = [];
+  for (const p of produtos) { try { entradas.push(...entradasShopify(p, u.origin, soDisponiveis)); } catch {} }
+  const validas = entradas.filter(e => e.nome || e.imagem);
+  if (!validas.length) return null;
+  const titulo = limpar(handle.replace(/[-_]+/g, ' '), 120).replace(/^./, c => c.toUpperCase());
+  return {
+    urlFinal: urlLimpa, tipo: 'lista', titulo, descricao: '', preco: '', marca: '', imagens: [],
+    produtos: validas.slice(0, MAX_SHOPIFY), texto: '', fonte: 'shopify', totalNaLoja: validas.length
+  };
+}
+// Produto Shopify: lê /products/<handle>.js para saber cor, cores e tamanhos; null em qualquer falha
+async function produtoShopify(urlLimpa) {
+  try {
+    const u = new URL(urlLimpa);
+    const m = u.pathname.match(/^(.*?)\/products\/([^/]+)/i);
+    if (!m || /\.(json|js|xml|oembed)$/i.test(m[2])) return null;
+    const dados = await lerJsonRemoto(u.origin + '/products/' + m[2] + '.js', MAX_JSON_PRODUTO, 8000);
+    if (!dados || typeof dados !== 'object' || !Array.isArray(dados.variants)) return null;
+    const op = opcoesShopify(dados);
+    const variantes = dados.variants.filter(v => v && typeof v === 'object');
+    const idVar = u.searchParams.get('variant');
+    const escolhida = (idVar && variantes.find(v => String(v.id) === idVar)) || variantes.find(v => v.available === true) || variantes[0];
+    const cor = op.cor && escolhida ? valorOpcao(escolhida, op.cor.pos) : '';
+    const daCor = cor ? variantes.filter(v => valorOpcao(v, op.cor.pos) === cor) : variantes;
+    return {
+      cor: limpar(cor, 60),
+      cores: op.cor ? op.cor.valores.map(v => limpar(v, 60)).filter(Boolean).slice(0, 30) : [],
+      tamanhos: tamanhosDisponiveis(daCor, op)
+    };
+  } catch { return null; }
 }
 
 /* ---------- Corpo JSON ---------- */
@@ -584,15 +757,30 @@ async function rotaPagina(req, res, ip) {
   const c = await lerJson(req);
   if (typeof c.url !== 'string' || c.url.length > 2000) throw new ErroApi(400, 'url_invalida');
   validarUrl(c.url);
+  const url = limparUrl(c.url);
   verificarLimitePaginas(ip);
-  const r = await buscaSegura(c.url, { tipo: 'pagina', max: MAX_PAGINA });
+  // Coleção de loja Shopify: catálogo estruturado antes do HTML (falha volta ao caminho de sempre)
+  if (/\/collections\/[^/]+/i.test(new URL(url).pathname)) {
+    const col = await colecaoShopify(url).catch(() => null);
+    if (col) return enviarJson(req, res, 200, col);
+  }
+  const ehProdutoShopify = /\/products\/[^/]+/i.test(new URL(url).pathname);
+  const extraProduto = ehProdutoShopify ? produtoShopify(url) : null;
+  const r = await buscaSegura(url, { tipo: 'pagina', max: MAX_PAGINA });
   if (r.contentType && !/html|xml|text\/plain/.test(r.contentType)) throw new ErroApi(422, 'sem_conteudo');
   const html = decodificarHtml(r.corpo, r.contentType);
-  const dados = extrair(html, r.urlFinal);
+  let urlFinal = r.urlFinal;
+  try { urlFinal = limparUrl(r.urlFinal); } catch {}
+  const dados = extrair(html, urlFinal);
   if (pareceDesafio(html, dados.titulo, dados.texto)) throw new ErroApi(502, 'bloqueado');
   const textoUtil = dados.texto.length >= 200;
   if (!dados.titulo && !dados.produtos.length && !textoUtil) throw new ErroApi(422, 'sem_conteudo');
   if (dados.tipo === 'desconhecido' && !textoUtil && !dados.imagens.length && !dados.produtos.length) throw new ErroApi(422, 'sem_conteudo');
+  dados.fonte = 'html';
+  if (extraProduto) {
+    const x = await extraProduto;
+    if (x) { dados.cor = x.cor; dados.cores = x.cores; dados.tamanhos = x.tamanhos; }
+  }
   enviarJson(req, res, 200, dados);
 }
 
