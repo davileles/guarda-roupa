@@ -12,6 +12,7 @@ O mesmo `index.html` roda em dois lugares:
 ```
 index.html          app (o GitHub Pages serve a raiz)
 server/server.js    API em Node 20+, sem dependências
+server/catalogo.js  catálogo de lojas (feeds da Awin) em memória
 server/package.json
 ```
 
@@ -43,7 +44,7 @@ Local: `cd server && ANTHROPIC_API_KEY=... node server.js` (porta 3000).
 
 ## Rotas
 
-- `GET /health` → `{ ok, ia }`
+- `GET /health` → `{ ok, ia, catalogo }`
 - `POST /api/ia` → `{ prompt, imagens?, urlsImagem?, nivel? }` → `{ texto, imagensUsadas }`
 - `POST /api/pagina` → `{ url }` → dados do produto ou lista de produtos da página
 - `GET /api/imagem?url=` → bytes da imagem (para reduzir a foto no navegador)
@@ -55,6 +56,35 @@ Local: `cd server && ANTHROPIC_API_KEY=... node server.js` (porta 3000).
 - Busca de páginas e imagens protegida contra SSRF: só http/https, portas 80/443, sem usuário/senha na URL, recusa IPs privados, locais e de metadados (inclusive após redirecionamentos, até 4), tempo máximo de 12 s, teto de 3 MB por página e 5 MB por imagem.
 - Corpo JSON até 12 MB; prompt até 200 KB; até 6 imagens enviadas e 8 por URL.
 - Erros da Anthropic não são repassados ao navegador (só status e tipo no log).
+
+## Catálogo de lojas
+
+O servidor mantém **em memória** um catálogo de roupas das lojas parceiras (feeds de afiliado da Awin; padrão C&A e Renner), usado para buscar produtos e para montar looks com produtos de loja conforme a ficha de estilo. Código em `server/catalogo.js`; sem dependências e sem banco de dados.
+
+- Na subida (sem atrasar o `listen`) e a cada `CATALOGO_HORAS`: baixa a lista de feeds, escolhe os feeds `active` das lojas configuradas e atualizados há menos de `CATALOGO_DIAS_VALIDADE` dias, e importa um por vez (gzip + CSV em streaming; 180 s e 400 MB descompactados no máximo por feed; feed com erro não derruba os outros). Só baixa de `https://ui.awin.com` e `https://productdata.awin.com`.
+- Descarta: sem nome/link/imagem/preço, fora de estoque, infantil, casa/beleza/eletrônicos, roupa íntima e de dormir, conjuntos e o que não cair numa categoria do app. Classifica gênero, categoria, família de cor, estampa e formalidade por regras de palavras. Variações por tamanho (e o mesmo produto em dois feeds) viram um item só, com os tamanhos unidos e o menor preço.
+- O catálogo novo é montado à parte e trocado de uma vez; durante a atualização as buscas usam o anterior. Se a atualização falhar (ou perder mais da metade dos produtos por erro de feed), o anterior continua.
+- Cache para reinícios em `os.tmpdir()/guarda-roupa-catalogo.jsonl.gz`: se tiver menos de `CATALOGO_HORAS`, o servidor carrega dele em vez de baixar.
+- **Memória:** cerca de 750 bytes por produto (teste com feed sintético de 150 mil linhas → 40 mil produtos: +29 MB de heap, importação em ~3 s, busca em 2 a 11 ms). No teto padrão de 150 mil produtos, ~110 MB de heap.
+- **O link de cada produto (`link`) é de afiliado** (`aw_deep_link` da Awin): compras por ele geram comissão.
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `AWIN_LISTA_FEEDS` | (vazia) | URL secreta da lista de feeds da Awin (`.../publisher/<id>/<chave>/1/feedList`). Sem ela o catálogo fica desligado (rotas → 503 `sem_catalogo`). Nunca é logada; logs mascaram a chave e a `apikey`. |
+| `CATALOGO_LOJAS` | `C&A BR;Renner` | Anunciantes, separados por `;`; casa por "contém", sem diferenciar maiúsculas. |
+| `CATALOGO_MAX_PRODUTOS` | `150000` | Teto de produtos (após agrupar variações). Ao atingir, para de importar e marca `limiteAtingido` no status. |
+| `CATALOGO_HORAS` | `24` | Intervalo entre atualizações (e validade do cache). |
+| `CATALOGO_DIAS_VALIDADE` | `30` | Ignora feeds cujo `Last Imported` é mais antigo que isso. |
+| `CATALOGO_URL_TESTE_LOCAL` | (desligado) | `1` só em testes: aceita `http://localhost` nas URLs da Awin. |
+
+Rotas (mesmo CORS e regras de origem das demais):
+
+- `GET /api/catalogo/status` → `{ ligado, atualizando, total, porLoja, porGenero, porCategoria, atualizadoEm, feeds: [{ loja, feed, linhas, aceitos, erro? }], limiteAtingido?, erro? }`
+- `POST /api/catalogo/buscar` → `{ genero?, categorias?, cores?, precoMax?, tamanho?, texto?, lojas?, limite?, semente? }` → `{ total, produtos: [...] }` (conta no limite de páginas por IP)
+- `POST /api/catalogo/looks` → `{ perfil, ocasiao, clima?, modo, pecas?, precoMaxPorPeca?, quantidade?, foco?, semente? }` → `{ looks: [{ titulo, porque, produtos, pecas, total }], aviso, candidatos }` (uma chamada de IA; conta no limite de IA)
+- `GET /health` também traz `catalogo: <total de produtos>`.
+
+Erros: 400 `entrada`/`json`, 429 `limite`, 502 `ia`, 503 `sem_catalogo`, `atualizando` (primeira carga em andamento) ou `sem_chave`.
 
 ## O que não funciona
 

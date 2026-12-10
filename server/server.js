@@ -3,6 +3,7 @@
 import http from 'node:http';
 import dns from 'node:dns';
 import net from 'node:net';
+import * as catalogo from './catalogo.js';
 
 /* ---------- Configuração ---------- */
 const PORT = Number(process.env.PORT) || 3000;
@@ -36,7 +37,8 @@ const MENSAGENS = {
   sem_conteudo: 'Não há conteúdo legível na página.', falha: 'Não foi possível abrir a página.',
   sem_chave: 'A IA não está configurada.', limite: 'Limite de uso atingido.', ia: 'A IA não respondeu.',
   origem: 'Origem não permitida.', json: 'Corpo inválido.', grande: 'Corpo grande demais.',
-  nao_encontrado: 'Rota não encontrada.', entrada: 'Dados de entrada inválidos.', tipo: 'O link não é uma imagem.'
+  nao_encontrado: 'Rota não encontrada.', entrada: 'Dados de entrada inválidos.', tipo: 'O link não é uma imagem.',
+  sem_catalogo: 'O catálogo de lojas não está disponível.', atualizando: 'O catálogo de lojas está sendo carregado. Tente em alguns minutos.'
 };
 function corsHeaders(req) {
   const o = req.headers.origin;
@@ -50,6 +52,7 @@ function enviarJson(req, res, status, obj) {
   res.end(corpo);
 }
 function enviarErro(req, res, e) {
+  if (e instanceof catalogo.ErroCatalogo) e = new ErroApi(e.status, e.erro);
   if (e instanceof ErroApi) return enviarJson(req, res, e.status, { erro: e.erro, mensagem: MENSAGENS[e.erro] || e.mensagem });
   console.error('erro interno:', e && e.message);
   enviarJson(req, res, 500, { erro: 'falha', mensagem: 'Erro interno.' });
@@ -502,6 +505,38 @@ function lerJson(req) {
   });
 }
 
+/* ---------- Anthropic ---------- */
+// Uma chamada à API de mensagens; devolve o texto da resposta. Erros viram ErroApi.
+async function chamarAnthropic(blocos, modelo, maxTokens = 4096) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TEMPO_IA);
+  let resp;
+  try {
+    resp = await fetch(ANTHROPIC_URL, {
+      method: 'POST', signal: ctrl.signal,
+      headers: { 'x-api-key': CHAVE, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: modelo, max_tokens: maxTokens, messages: [{ role: 'user', content: blocos }] })
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    if (ctrl.signal.aborted) throw new ErroApi(504, 'tempo');
+    console.error('anthropic: falha de rede');
+    throw new ErroApi(502, 'ia');
+  }
+  let dados = null;
+  try { dados = await resp.json(); } catch { dados = null; }
+  clearTimeout(timer);
+  if (!resp.ok) {
+    console.error('anthropic: status', resp.status, 'tipo', dados && dados.error && dados.error.type);
+    if (resp.status === 429 || resp.status === 529) throw new ErroApi(429, 'limite');
+    if (resp.status === 401 || resp.status === 403) throw new ErroApi(503, 'sem_chave');
+    throw new ErroApi(502, 'ia');
+  }
+  const texto = (dados && Array.isArray(dados.content) ? dados.content : []).filter(b => b && b.type === 'text').map(b => b.text).join('');
+  if (!texto) throw new ErroApi(502, 'ia');
+  return texto;
+}
+
 /* ---------- Rotas ---------- */
 async function rotaIA(req, res, ip) {
   const c = await lerJson(req);
@@ -541,32 +576,7 @@ async function rotaIA(req, res, ip) {
   }
   blocos.push({ type: 'text', text: prompt });
   const modelo = c.nivel === 'rapido' ? MODELO_RAPIDO : MODELO_PADRAO;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TEMPO_IA);
-  let resp;
-  try {
-    resp = await fetch(ANTHROPIC_URL, {
-      method: 'POST', signal: ctrl.signal,
-      headers: { 'x-api-key': CHAVE, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: modelo, max_tokens: 4096, messages: [{ role: 'user', content: blocos }] })
-    });
-  } catch (e) {
-    clearTimeout(timer);
-    if (ctrl.signal.aborted) throw new ErroApi(504, 'tempo');
-    console.error('anthropic: falha de rede');
-    throw new ErroApi(502, 'ia');
-  }
-  let dados = null;
-  try { dados = await resp.json(); } catch { dados = null; }
-  clearTimeout(timer);
-  if (!resp.ok) {
-    console.error('anthropic: status', resp.status, 'tipo', dados && dados.error && dados.error.type);
-    if (resp.status === 429 || resp.status === 529) throw new ErroApi(429, 'limite');
-    if (resp.status === 401 || resp.status === 403) throw new ErroApi(503, 'sem_chave');
-    throw new ErroApi(502, 'ia');
-  }
-  const texto = (dados && Array.isArray(dados.content) ? dados.content : []).filter(b => b && b.type === 'text').map(b => b.text).join('');
-  if (!texto) throw new ErroApi(502, 'ia');
+  const texto = await chamarAnthropic(blocos, modelo);
   enviarJson(req, res, 200, { texto, imagensUsadas: blocos.length - 1 });
 }
 
@@ -601,6 +611,26 @@ async function rotaImagem(req, res, ip, u) {
   res.end(r.corpo);
 }
 
+async function rotaCatalogoBuscar(req, res, ip) {
+  const c = await lerJson(req);
+  catalogo.validarBusca(c);
+  catalogo.garantirDisponivel();
+  verificarLimitePaginas(ip);
+  enviarJson(req, res, 200, catalogo.buscarPublico(c));
+}
+
+async function rotaCatalogoLooks(req, res, ip) {
+  const c = await lerJson(req);
+  const e = catalogo.validarLooks(c);
+  catalogo.garantirDisponivel();
+  if (!CHAVE) throw new ErroApi(503, 'sem_chave');
+  const prep = catalogo.prepararLooks(e);
+  if (!prep.candidatos.length) return enviarJson(req, res, 200, { looks: [], aviso: 'O catálogo não tem produtos para esse pedido.', candidatos: 0 });
+  verificarLimiteIA(ip);
+  const texto = await chamarAnthropic([{ type: 'text', text: prep.prompt }], MODELO_PADRAO, 3000);
+  enviarJson(req, res, 200, catalogo.finalizarLooks(texto, e, prep));
+}
+
 const servidor = http.createServer(async (req, res) => {
   const inicio = Date.now();
   const ip = ipDe(req);
@@ -622,7 +652,10 @@ const servidor = http.createServer(async (req, res) => {
     if (req.method === 'POST' && !origemPermitida(origem)) throw new ErroApi(403, 'origem');
     if (req.method === 'GET' && origem && !origemPermitida(origem) && u.pathname !== '/health') throw new ErroApi(403, 'origem');
 
-    if (req.method === 'GET' && u.pathname === '/health') return enviarJson(req, res, 200, { ok: true, ia: !!CHAVE });
+    if (req.method === 'GET' && u.pathname === '/health') return enviarJson(req, res, 200, { ok: true, ia: !!CHAVE, catalogo: catalogo.estado().total });
+    if (req.method === 'GET' && u.pathname === '/api/catalogo/status') return enviarJson(req, res, 200, catalogo.status());
+    if (req.method === 'POST' && u.pathname === '/api/catalogo/buscar') return await rotaCatalogoBuscar(req, res, ip);
+    if (req.method === 'POST' && u.pathname === '/api/catalogo/looks') return await rotaCatalogoLooks(req, res, ip);
     if (req.method === 'POST' && u.pathname === '/api/ia') return await rotaIA(req, res, ip);
     if (req.method === 'POST' && u.pathname === '/api/pagina') return await rotaPagina(req, res, ip);
     if (req.method === 'GET' && u.pathname === '/api/imagem') return await rotaImagem(req, res, ip, u);
@@ -636,4 +669,5 @@ servidor.requestTimeout = 180000;
 servidor.headersTimeout = 30000;
 servidor.listen(PORT, '0.0.0.0', () => {
   console.log('guarda-roupa-api na porta', PORT, '| IA', CHAVE ? 'configurada' : 'sem chave', '| origens', ORIGENS.join(', '), PERMITIR_LOCAL ? '| PERMITIR_LOCAL ligado' : '');
+  catalogo.iniciarCatalogo(); // não bloqueia: carrega do cache ou importa em segundo plano
 });
