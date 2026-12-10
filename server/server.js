@@ -603,7 +603,7 @@ function limparUrl(bruta) {
 /* ---------- Shopify: catálogo estruturado ---------- */
 const NOMES_OPCAO_COR = ['cor', 'cores', 'color', 'colour', 'colors'];
 const NOMES_OPCAO_TAM = ['tamanho', 'tam', 'size', 'numeracao'];
-const MAX_SHOPIFY = 150;
+const MAX_SHOPIFY = 500;
 const arr = v => Array.isArray(v) ? v : [];
 function reaisBR(n) { return 'R$ ' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 function numeroPreco(v, centavos) {
@@ -658,6 +658,19 @@ function fotosDaCor(imagens, ids, variantes, principal, varias, origem) {
   }
   return out.filter(x => x.startsWith('https:')).slice(0, 3);
 }
+// Até 8 tags curtas; as que parecem internas (mais de 24 caracteres ou só dígitos) ficam de fora
+function etiquetasShopify(tags) {
+  const lista = Array.isArray(tags) ? tags : typeof tags === 'string' ? tags.split(',') : [];
+  const out = [];
+  for (const t of lista) {
+    if (typeof t !== 'string') continue;
+    const x = limpar(t, 60);
+    if (!x || x.length > 24 || /^\d+$/.test(x) || out.includes(x)) continue;
+    out.push(x);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
 // Uma entrada por (produto, cor), na ordem da coleção
 function entradasShopify(prod, origem, soDisponiveis) {
   if (!prod || typeof prod !== 'object' || typeof prod.handle !== 'string' || !prod.handle) return [];
@@ -668,6 +681,7 @@ function entradasShopify(prod, origem, soDisponiveis) {
   if (!cores.length) cores = [''];
   const varias = cores.length > 1;
   const base = origem + '/products/' + encodeURIComponent(prod.handle).replace(/%2F/gi, '/');
+  const etiquetas = etiquetasShopify(prod.tags);
   const out = [];
   for (const cor of cores) {
     const vs = cor ? variantes.filter(v => valorOpcao(v, op.cor.pos) === cor) : variantes;
@@ -689,7 +703,8 @@ function entradasShopify(prod, origem, soDisponiveis) {
       url: varias && primeiraDisp && primeiraDisp.id != null ? base + '?variant=' + encodeURIComponent(String(primeiraDisp.id)) : base,
       imagem, preco: menor ? reaisBR(menor.p) : '', precoDe: menor && de !== null && de > menor.p ? reaisBR(de) : '',
       tamanhos: tamanhosDisponiveis(vs, op), disponivel, marca: limpar(prod.vendor || '', 120),
-      descricao: limpar(prod.body_html || '', 500), imagens: fotos, tipoProduto: limpar(prod.product_type || '', 80)
+      descricao: limpar(prod.body_html || '', 300), imagens: fotos.slice(0, 2), tipoProduto: limpar(prod.product_type || '', 80),
+      etiquetas
     });
   }
   return out;
@@ -774,6 +789,10 @@ function lerJson(req) {
 /* ---------- Anthropic ---------- */
 // Uma chamada à API de mensagens; devolve o texto da resposta. Erros viram ErroApi.
 async function chamarAnthropic(blocos, modelo, maxTokens = 4096) {
+  return (await chamarAnthropicCompleto(blocos, modelo, maxTokens)).texto;
+}
+// Igual, mas diz também se a resposta parou no limite de tokens
+async function chamarAnthropicCompleto(blocos, modelo, maxTokens = 4096) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TEMPO_IA);
   let resp;
@@ -800,7 +819,7 @@ async function chamarAnthropic(blocos, modelo, maxTokens = 4096) {
   }
   const texto = (dados && Array.isArray(dados.content) ? dados.content : []).filter(b => b && b.type === 'text').map(b => b.text).join('');
   if (!texto) throw new ErroApi(502, 'ia');
-  return texto;
+  return { texto, cortada: !!(dados && dados.stop_reason === 'max_tokens') };
 }
 
 /* ---------- Rotas ---------- */
@@ -842,8 +861,12 @@ async function rotaIA(req, res, ip) {
   }
   blocos.push({ type: 'text', text: prompt });
   const modelo = c.nivel === 'rapido' ? MODELO_RAPIDO : MODELO_PADRAO;
-  const texto = await chamarAnthropic(blocos, modelo);
-  enviarJson(req, res, 200, { texto, imagensUsadas: blocos.length - 1 });
+  const pedido = Number(c.maxTokens);
+  const maxTokens = Number.isFinite(pedido) ? Math.min(8000, Math.max(256, Math.round(pedido))) : 4096;
+  const r = await chamarAnthropicCompleto(blocos, modelo, maxTokens);
+  const saida = { texto: r.texto, imagensUsadas: blocos.length - 1 };
+  if (r.cortada) saida.cortada = true;
+  enviarJson(req, res, 200, saida);
 }
 
 async function rotaPagina(req, res, ip) {

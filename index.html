@@ -1444,9 +1444,12 @@ const ia = {
     }
     const urls = arr(o.urlsImagem).filter(ehHttp).slice(0, 14);
     if (urls.length) corpo.urlsImagem = urls;
+    if (Number.isInteger(o.maxTokens)) corpo.maxTokens = o.maxTokens;
     let r;
     try { r = await apiPost('/api/ia', corpo, { signal: o.signal, ms: 150000 }); }
     catch (e) { if (e && e.code === 'sem_chave') this.semChave = true; throw e; }
+    // Resposta que parou no limite de tokens conta como falha, mesmo que o JSON pareça fechar
+    if (r && r.cortada === true) throw erroCod('invalid_json', { cortada: true });
     const v = jsonTolerante(r.texto);
     if (v === undefined) throw erroCod('invalid_json');
     return v;
@@ -3326,7 +3329,8 @@ function normProdutoLoja(p) {
     nome: str(p.nome, 160), url: urlOk(p.url), imagem: urlOk(p.imagem), preco: str(p.preco, 40),
     cor: str(p.cor, 60), precoDe: str(p.precoDe, 40), tamanhos: arr(p.tamanhos).map(t => str(t, 20)).filter(Boolean).slice(0, 20),
     descricao: str(p.descricao, 1500), imagens: arr(p.imagens).map(x => urlOk(x)).filter(Boolean).slice(0, 6), tipoProduto: str(p.tipoProduto, 80),
-    cores: arr(p.cores).map(c => str(c, 60)).filter(Boolean).slice(0, 30)
+    cores: arr(p.cores).map(c => str(c, 60)).filter(Boolean).slice(0, 30),
+    etiquetas: arr(p.etiquetas).map(t => str(t, 40)).filter(Boolean).slice(0, 8)
   };
   const hex = p.corMedida && typeof p.corMedida === 'object' ? hexOk(p.corMedida.hex) : '';
   if (hex) {
@@ -3359,7 +3363,7 @@ function normPagina(d) {
     secoes: arr(d.secoes).map(normSecao).filter(Boolean).slice(0, 30),
     titulo: str(d.titulo, 300), descricao: str(d.descricao, 1500), preco: str(d.preco, 40), marca: str(d.marca, 120),
     imagens: arr(d.imagens).map(x => urlOk(x)).filter(Boolean).slice(0, 6),
-    produtos: arr(d.produtos).map(normProdutoLoja).filter(p => p.url && (p.nome || p.imagem)).slice(0, d.fonte === 'shopify' ? 150 : 48),
+    produtos: arr(d.produtos).map(normProdutoLoja).filter(p => p.url && (p.nome || p.imagem)).slice(0, d.fonte === 'shopify' ? 500 : 48),
     texto: typeof d.texto === 'string' ? d.texto.slice(0, 6000) : '',
     fonte: d.fonte === 'shopify' ? 'shopify' : 'html',
     totalNaLoja: Number.isInteger(d.totalNaLoja) && d.totalNaLoja > 0 ? d.totalNaLoja : 0,
@@ -3368,7 +3372,7 @@ function normPagina(d) {
     tamanhos: arr(d.tamanhos).map(t => str(t, 20)).filter(Boolean).slice(0, 20)
   };
 }
-async function analisarLink(alvo, forcarProduto, viaSecao) {
+async function analisarLink(alvo, forcarProduto, viaSecao, opcGarimpo) {
   const A = S.av;
   if (S.busy) return;
   const url = normalizarLink(alvo != null ? alvo : A.link);
@@ -3377,10 +3381,10 @@ async function analisarLink(alvo, forcarProduto, viaSecao) {
   if (ia.semChave) { S.erros.link = MSG_SEM_CHAVE; render(); return; }
   const novo = alvo == null && !viaSecao;
   if (novo) A.secoes = null;
-  await emEtapas('link', (signal, etapa) => abrirLink(url, signal, etapa, !!forcarProduto, novo));
+  await emEtapas('link', (signal, etapa) => abrirLink(url, signal, etapa, !!forcarProduto, novo, opcGarimpo));
 }
 const ehHome = url => { try { const p = new URL(url).pathname; return p === '/' || p === ''; } catch (e) { return false; } };
-async function abrirLink(url, signal, etapa, forcarProduto, podeEscolher) {
+async function abrirLink(url, signal, etapa, forcarProduto, podeEscolher, opcGarimpo) {
   etapa('Abrindo a página…');
   let bruto;
   try { bruto = await apiPost('/api/pagina', { url }, { signal, ms: 45000 }); }
@@ -3389,7 +3393,7 @@ async function abrirLink(url, signal, etapa, forcarProduto, podeEscolher) {
   if (!p) throw { pagina: true, erro: 'falha' };
   if (p.tipo === 'secoes' && p.secoes.length && !forcarProduto) return mostrarSecoes(p, url, signal, etapa, podeEscolher);
   const util = p.titulo && (p.imagens.length || p.texto.length >= 200);
-  if (p.tipo === 'lista' && p.produtos.length && !forcarProduto) return garimpar(p, url, signal, etapa);
+  if (p.tipo === 'lista' && p.produtos.length && !forcarProduto) return garimpar(p, url, signal, etapa, opcGarimpo);
   if (p.tipo === 'produto' || util || (forcarProduto && p.titulo)) return avaliarPagina(p, url, signal, etapa, forcarProduto);
   throw { pagina: true, erro: 'sem_conteudo', home: ehHome(url) };
 }
@@ -3633,25 +3637,106 @@ function perfilVeredito() {
     evitar: a ? a.evitar.map(c => ({ nome: c.nome, hex: c.hex })) : undefined
   });
 }
+/* ---------- Garimpo: tipo de peça pelo que a pessoa procura (sem IA) ---------- */
+const TIPOS_FOCO = [
+  ['short', ['short', 'bermuda']],
+  ['camiseta', ['camiseta', 't shirt', 'tshirt', 'tee', 'regata']],
+  ['camisa', ['camisa']],
+  ['polo', ['polo']],
+  ['calca', ['calca', 'jeans', 'chino', 'jogger']],
+  ['jaqueta', ['jaqueta', 'casaco', 'blazer', 'sobretudo', 'colete']],
+  ['tricot', ['tricot', 'trico', 'sueter', 'cardigan', 'malha']],
+  ['moletom', ['moletom', 'moleton']],
+  ['vestido', ['vestido']],
+  ['saia', ['saia']],
+  ['tenis', ['tenis', 'sneaker']],
+  ['sapato', ['sapato', 'mocassim', 'mocassin', 'loafer', 'bota', 'sandalia']],
+  ['cinto', ['cinto']],
+  ['bone', ['bone', 'chapeu']],
+  ['bolsa', ['bolsa', 'mochila']],
+  ['meia', ['meia']],
+  ['cueca', ['cueca']]
+].map(([grupo, sin]) => ({ grupo, sin: sin.map(x => x.split(' ')) }));
+// Palavras sem acento e em minúsculas; hífen separa ("t-shirt" vira "t shirt")
+const palavrasTxt = v => semAcentoTxt(v).split(/[^a-z0-9]+/).filter(Boolean);
+// Sinônimo (uma ou mais palavras) começando na posição k, tolerando plural
+const casaEm = (toks, k, sin) => sin.every((w, j) => k + j < toks.length && formasPalavra(toks[k + j]).includes(w));
+function grupoEm(toks, k) {
+  for (const t of TIPOS_FOCO) for (const sin of t.sin) if (casaEm(toks, k, sin)) return { grupo: t.grupo, tam: sin.length };
+  return null;
+}
+// "short de linho preto" → { grupo: 'short', resto: 'linho preto' }; sem tipo reconhecido, grupo ''
+function tipoDoFoco(texto) {
+  const toks = palavrasTxt(texto);
+  for (let k = 0; k < toks.length; k++) {
+    const g = grupoEm(toks, k);
+    if (!g) continue;
+    const resto = [...toks.slice(0, k), ...toks.slice(k + g.tam)].filter(t => t.length >= 3 && !VAZIAS_SECAO.has(t));
+    return { grupo: g.grupo, resto: resto.join(' ') };
+  }
+  return { grupo: '', resto: termosBusca(texto).join(' ') };
+}
+function textoCasaGrupo(texto, grupo) {
+  const t = TIPOS_FOCO.find(x => x.grupo === grupo);
+  if (!t) return false;
+  const toks = palavrasTxt(texto);
+  for (let k = 0; k < toks.length; k++) if (t.sin.some(sin => casaEm(toks, k, sin))) return true;
+  return false;
+}
+const temAlgumTipo = texto => { const toks = palavrasTxt(texto); return toks.some((_, k) => grupoEm(toks, k)); };
+// O item é do tipo procurado? Decide o primeiro campo que fala de algum tipo: tipo de produto, depois nome, depois etiquetas.
+// Assim uma camiseta com a etiqueta "shorts" não passa por short.
+function itemDoTipo(x, grupo) {
+  for (const v of [x.tipoProduto, x.nome]) if (v && temAlgumTipo(v)) return textoCasaGrupo(v, grupo);
+  return arr(x.etiquetas).some(v => v && textoCasaGrupo(v, grupo));
+}
+// Pontuação sem IA: cor medida (paleta 3, neutro 2, sem medida 1, fora 0, evitar -1) + 1 se casa o resto do foco
+const PONTOS_AJUSTE = { paleta: 3, neutro: 2, fora: 0, evitar: -1 };
+function pontuarItem(x, resto) {
+  let pts = x.ajusteCor in PONTOS_AJUSTE ? PONTOS_AJUSTE[x.ajusteCor] : 1;
+  const termos = resto ? palavrasTxt(resto) : [];
+  if (termos.length) {
+    const toks = new Set(palavrasTxt([x.nome, x.descricao, x.cor].join(' ')).flatMap(formasPalavra));
+    if (termos.some(t => formasPalavra(t).some(f => toks.has(f)))) pts += 1;
+  }
+  return pts;
+}
+// Índices em ordem de pontuação (empate: ordem da página)
+const ordemPorPontos = pts => pts.map((p, i) => i).sort((a, b) => pts[b] - pts[a] || a - b);
+// Guarda a última página garimpada (só em memória) para refazer sem buscar de novo
+let paginaGarimpo = null;
 const notaDe = v => { const n = Number(v); return v !== null && v !== '' && v !== undefined && Number.isFinite(n) ? Math.max(0, Math.min(10, Math.round(n * 10) / 10)) : null; };
 const foiParado = (e, signal) => signal.aborted || (e && e.code === 'cancelled');
-async function garimpar(p, url, signal, etapa) {
+async function garimpar(p, url, signal, etapa, opc) {
   const A = S.av;
+  opc = opc || {};
+  paginaGarimpo = { url: p.urlFinal || url, p };
   const produtos = p.produtos;
   A.pagina = null; A.resultado = null; A.guardado = false;
   const limite = precoNum(str(A.orcamento, 12)) || 0;
-  const R = { lidas: produtos.length, totalNaLoja: p.totalNaLoja, fonte: p.fonte, orcamento: limite, foraOrcamento: [], tamanho: false, semTamanho: [], medidas: 0, tentouMedir: 0, triagem: null, ranking: null, veredito: null };
-  A.garimpo = { url: p.urlFinal || url, total: produtos.length, fonte: p.fonte, totalNaLoja: p.totalNaLoja, resumo: '', aviso: '', escolhas: [], guardados: [], pronto: false, rastro: R };
+  const foco = str(A.foco, 120);
+  const tf = tipoDoFoco(foco);
+  const R = { lidas: produtos.length, totalNaLoja: p.totalNaLoja, fonte: p.fonte, foco: null, orcamento: limite, foraOrcamento: [], tamanho: false, semTamanho: [], medidas: 0, tentouMedir: 0, triagem: null, ranking: null, veredito: null };
+  A.garimpo = { url: p.urlFinal || url, total: produtos.length, fonte: p.fonte, totalNaLoja: p.totalNaLoja, resumo: '', aviso: '', escolhas: [], guardados: [], pronto: false, semTipo: '', foco, orcamento: limite > 0, rastro: R };
   const g = A.garimpo;
   const parou = () => { if (signal.aborted) throw erroCod('cancelled'); };
   const concluir = () => { g.pronto = true; render(); const el = document.getElementById('gp-titulo'); if (el) el.scrollIntoView({ block: 'start' }); };
+
+  // B0. O que a pessoa procura vira filtro de tipo, sem IA
+  let base = produtos;
+  if (tf.grupo && !opc.semFiltroTipo) {
+    const doTipo = produtos.filter(x => itemDoTipo(x, tf.grupo));
+    R.foco = { texto: foco, casaram: doTipo.length, total: produtos.length };
+    if (!doTipo.length) { g.semTipo = foco; R.orcamento = 0; return concluir(); }
+    base = doTipo;
+  }
 
   // B. Filtros sem IA: orçamento e tamanho
   etapa('Conferindo preço e tamanho…');
   const pes = tamanhosPessoa();
   R.tamanho = pes.letras.size > 0 || pes.nums.size > 0;
   const vivos = [];
-  for (const x of produtos) {
+  for (const x of base) {
     const pr = precoNum(x.preco);
     if (limite && pr !== undefined && pr > limite) { R.foraOrcamento.push(resumoItem(x, x.preco)); continue; }
     if (R.tamanho && x.tamanhos.length && !temTamanho(x.tamanhos, pes)) { R.semTamanho.push(resumoItem(x, x.tamanhos.join(', '))); continue; }
@@ -3659,11 +3744,11 @@ async function garimpar(p, url, signal, etapa) {
   }
   if (!vivos.length) { g.resumo = 'Nenhuma opção desta página passou pelo orçamento e pelo seu tamanho.'; return concluir(); }
 
-  // C. Cor real medida na foto principal
+  // C. Cor real medida na foto principal, só das que sobraram
   etapa('Medindo as cores nas fotos…');
   const aMedir = vivos.filter(x => x.imagem).slice(0, p.fonte === 'shopify' ? 60 : 24);
   R.tentouMedir = aMedir.length;
-  await emParalelo(aMedir, 4, async x => {
+  await emParalelo(aMedir.filter(x => !x.corMedida), 4, async x => {
     try { const hex = await medirCorFoto(x.imagem, signal); if (hex) x.corMedida = { hex }; }
     catch (e) { if (!foiParado(e, signal)) console.error(e); }
   }, signal);
@@ -3673,11 +3758,10 @@ async function garimpar(p, url, signal, etapa) {
     if (!x.corMedida) continue;
     R.medidas++;
     const aj = ficha ? ajusteCor(x.corMedida.hex, ficha) : '';
-    if (aj) x.ajusteCor = aj;
+    if (aj) x.ajusteCor = aj; else delete x.ajusteCor;
   }
 
   const perfil = perfilAvaliacao();
-  const foco = str(A.foco, 120);
   const txtFoco = foco ? ` A pessoa procura especificamente: ${JSON.stringify(foco)}. Priorize isso.` : '';
   const txtOrc = limite ? ` Orçamento: até ${fmtReais(limite)} por peça.` : '';
   const comCor = vivos.some(x => x.cor || x.corMedida);
@@ -3687,27 +3771,46 @@ async function garimpar(p, url, signal, etapa) {
   const comTam = vivos.some(x => x.tamanhos.length);
   const txtTam = comTam && perfil.tamanhos && Object.keys(perfil.tamanhos).length ? ' Os tamanhos listados em cada item são os disponíveis; evite itens que não tenham o tamanho da pessoa.' : '';
 
-  // D. Triagem por texto, só com mais de 12 opções
+  // D. Triagem por texto, só com mais de 12 opções; no máximo 80 vão para a IA
   let cands;
   if (vivos.length > 12) {
     etapa('Escolhendo candidatos…');
-    const lista = vivos.map((x, i) => itemParaIA(x, i, 120));
-    const pTriagem = `Você é um consultor de estilo fazendo a triagem de uma página de loja. Perfil da pessoa: ${JSON.stringify(perfil)}.${txtFoco}${txtOrc} Produtos da página (i = índice; corLoja = nome da cor na loja; corMedida = cor medida na foto, em hex; ajuste = como a cor medida conversa com a paleta da pessoa; descricao = início da descrição): ${JSON.stringify(lista)}. Escolha até 12 que mais têm chance de servir bem a essa pessoa em cor, modelo e ocasião.${txtCor}${txtTam} Para cada produto que ficar de fora, dê um motivo de até 6 palavras. Responda APENAS com JSON: {"indices":[números],"fora":[{"i":0,"motivo":""}]}`;
-    let t = null, falhou = false;
-    try { t = await ia.json(pTriagem, { nivel: 'rapido', signal }); }
-    catch (e) { if (foiParado(e, signal)) throw erroCod('cancelled'); falhou = true; }
-    let idx = uniq(arr(t && t.indices).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < vivos.length)).slice(0, 12);
-    if (!idx.length) falhou = true;
-    if (falhou) {
-      idx = vivos.slice(0, 12).map((_, i) => i);
-      R.triagem = { falhou: true, escolhidas: idx.length, fora: [] };
+    const pts = vivos.map(x => pontuarItem(x, tf.resto));
+    const ordem = ordemPorPontos(pts);
+    const enviados = vivos.length > 80 ? ordem.slice(0, 80).sort((a, b) => a - b) : vivos.map((_, i) => i);
+    const lista = enviados.map((iv, i) => itemParaIA(vivos[iv], i, 120));
+    const cabeca = `Você é um consultor de estilo fazendo a triagem de uma página de loja. Perfil da pessoa: ${JSON.stringify(perfil)}.${txtFoco}${txtOrc} Produtos da página (i = índice; corLoja = nome da cor na loja; corMedida = cor medida na foto, em hex; ajuste = como a cor medida conversa com a paleta da pessoa; descricao = início da descrição): ${JSON.stringify(lista)}. Escolha até 12 que mais têm chance de servir bem a essa pessoa em cor, modelo e ocasião.${txtCor}${txtTam}`;
+    const pTriagem = cabeca + ' Em `fora`, liste no máximo 10 exclusões que valem explicar; não liste todas. Responda APENAS com JSON: {"indices":[até 12 números],"criterio":"1 frase sobre o que pesou","fora":[{"i":0,"motivo":"até 5 palavras"}]}';
+    const pCompacta = cabeca + ' Responda APENAS com JSON, sem mais nada: {"indices":[até 12 números]}';
+    const indicesDe = t => uniq(arr(t && t.indices).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < lista.length)).slice(0, 12);
+    const tentar = async (prompt, maxTokens) => {
+      try { return await ia.json(prompt, { nivel: 'rapido', signal, maxTokens }); }
+      catch (e) { if (foiParado(e, signal)) throw erroCod('cancelled'); return null; }
+    };
+    let t = await tentar(pTriagem, 1500);
+    let idx = indicesDe(t);
+    if (!idx.length) { parou(); t = await tentar(pCompacta, 400); idx = indicesDe(t); }
+    const foraAntes = vivos.length - enviados.length;
+    if (!idx.length) {
+      const top = ordem.slice(0, 12);
+      R.triagem = { falhou: true, escolhidas: top.length, fora: [], criterio: '', semComentario: 0, foraAntes: 0 };
+      cands = top.map(i => vivos[i]);
     } else {
-      const motivos = new Map();
-      for (const f of arr(t.fora)) { const i = Number(f && f.i); if (Number.isInteger(i) && !motivos.has(i)) motivos.set(i, str(f.motivo, 80)); }
       const dentro = new Set(idx);
-      R.triagem = { escolhidas: idx.length, fora: vivos.map((x, i) => dentro.has(i) ? null : resumoItem(x, '', motivos.get(i) || '')).filter(Boolean) };
+      const explicadas = [];
+      for (const f of arr(t.fora)) {
+        const i = Number(f && f.i);
+        if (!Number.isInteger(i) || i < 0 || i >= lista.length || dentro.has(i) || explicadas.some(x => x.i === i)) continue;
+        explicadas.push({ i, motivo: str(f.motivo, 80) });
+        if (explicadas.length >= 10) break;
+      }
+      R.triagem = {
+        escolhidas: idx.length, criterio: str(t.criterio, 300),
+        fora: explicadas.map(x => resumoItem(vivos[enviados[x.i]], '', x.motivo)),
+        semComentario: lista.length - idx.length - explicadas.length, foraAntes
+      };
+      cands = idx.map(i => vivos[enviados[i]]);
     }
-    cands = idx.map(i => vivos[i]);
   } else {
     cands = vivos.slice();
     R.triagem = { pulou: true, escolhidas: cands.length, fora: [] };
@@ -3723,7 +3826,7 @@ async function garimpar(p, url, signal, etapa) {
   const listaC = cands.map((c, i) => itemParaIA(c, i, 300));
   const semFoto = urls.length < cands.length ? ` Só os ${urls.length} primeiros candidatos têm foto anexa; os demais avalie pelo texto.` : '';
   const pRank = `Você é um consultor de estilo. Perfil: ${JSON.stringify(perfil)}.${txtFoco}${txtOrc} Candidatos, na mesma ordem das imagens anexas (uma foto por candidato; i = índice; corLoja = nome da cor na loja; corMedida = cor medida na foto, em hex; ajuste = como a cor medida conversa com a paleta): ${JSON.stringify(listaC)}.${txtCor}${txtTam}${semFoto} Se alguma foto não vier, apoie-se no texto. Avalie cada um olhando a foto e a descrição e escolha até 5 finalistas, do melhor para o pior. Para cada candidato que ficar de fora, dê um motivo curto. Seja franco; se nenhum servir, devolva lista vazia e explique em 'resumo'. Responda APENAS com JSON: {"resumo":"1 a 2 frases","finalistas":[{"indice":0,"porque":"1 frase sobre cor e modelo"}],"fora":[{"indice":0,"motivo":"até 8 palavras"}]}`;
-  const r = await ia.json(pRank, { nivel: 'padrao', urlsImagem: urls, signal });
+  const r = await ia.json(pRank, { nivel: 'padrao', urlsImagem: urls, signal, maxTokens: 2500 });
   if (!r || typeof r !== 'object') { S.erros.link = MSG_FALHA_IA; return; }
   const antigo = !Array.isArray(r.finalistas) && Array.isArray(r.escolhas);
   const fins = [], vistos = new Set();
@@ -3767,7 +3870,7 @@ async function garimpar(p, url, signal, etapa) {
   const listaF = fins.map((f, i) => Object.assign(itemParaIA(f.produto, i, 700), f.produto.cores && f.produto.cores.length ? { outrasCores: f.produto.cores.filter(c => slug(c) !== slug(f.produto.cor || '')) } : {}, { porqueRanking: f.porque }));
   const pVer = `Você é um consultor de estilo fechando o veredito de um garimpo. Perfil: ${JSON.stringify(perfilVeredito())}.${txtFoco}${txtOrc} Peças que a pessoa já tem: ${JSON.stringify(tenho)}. Finalistas, na ordem do ranking (i = índice; corLoja = nome da cor na loja; corMedida = cor medida na foto, em hex; ajuste = como a cor medida conversa com a paleta): ${JSON.stringify(listaF)}. Fotos anexas, nesta ordem: ${JSON.stringify(mapa)}. Se alguma foto não vier, apoie-se no texto.${txtCor} Seja franco. Pode rebaixar ou tirar um finalista se a segunda foto mostrar problema. Indique o tamanho; use a referência do modelo da foto quando a descrição trouxer altura, peso e tamanho do modelo. Avise em 'jaTemParecido' se a pessoa já tem peça parecida. Em 'look', monte um look completo com o produto e peças que a pessoa já tem (parte de cima, parte de baixo e calçado, se houver), sem contar o produto novo entre os ids. Devolva os itens na ordem final, do melhor para o pior. Responda APENAS com JSON: {"resumo":"1 a 2 frases","escolhas":[{"indice":0,"nota":0,"porque":"1 frase sobre cor e modelo","tamanho":"","tamanhoPorque":"1 frase","atencao":["até 2 pontos a conferir, ex.: estampa ou logo visível na segunda foto"],"jaTemParecido":"id ou vazio","look":{"titulo":"","itemIds":[]}}]}`;
   let v = null;
-  try { v = await ia.json(pVer, { nivel: 'padrao', urlsImagem: fotos, signal }); }
+  try { v = await ia.json(pVer, { nivel: 'padrao', urlsImagem: fotos, signal, maxTokens: 2500 }); }
   catch (e) { if (foiParado(e, signal)) throw erroCod('cancelled'); v = null; }
   const escolhas = [], usados = new Set();
   for (const e of arr(v && typeof v === 'object' ? v.escolhas : null)) {
@@ -3826,11 +3929,43 @@ function blocoGarimpo(g) {
       : 'Encontrei ' + g.total + (g.total === 1 ? ' produto' : ' produtos') + ' nesta página.'));
   if (g.resumo) sec.append(h('p', {}, g.resumo));
   if (g.aviso) sec.append(h('div', { class: 'aviso', id: 'gp-aviso', style: { marginTop: '8px' } }, h('p', {}, g.aviso)));
-  if (g.pronto && !g.escolhas.length) sec.append(h('p', { class: 'ajuda' }, 'Nenhum produto desta página parece servir bem para você.'));
+  const temSecoes = !!(S.av.secoes && S.av.secoes.lista.length);
+  const btnSecao = id => temSecoes ? h('button', { type: 'button', class: 'btn', id, disabled: !!S.busy, onclick: act(voltarSecoes) }, 'Escolher outra seção') : null;
+  if (g.semTipo) {
+    sec.append(h('p', { id: 'gp-sem-tipo' }, 'Não achei ' + g.semTipo + ' nesta página. A loja pode ter outra seção para isso.'),
+      h('div', { class: 'acoes' },
+        h('button', { type: 'button', class: 'btn', id: 'gp-mesmo-assim', disabled: !!S.busy, onclick: act(() => refazerGarimpo({ semFiltroTipo: true })) }, 'Garimpar a página mesmo assim'),
+        btnSecao('gp-sem-tipo-secao')));
+  } else if (g.pronto && !g.escolhas.length && g.rastro && g.rastro.ranking && (g.foco || g.orcamento || temSecoes)) {
+    sec.append(h('div', { class: 'acoes', id: 'gp-acoes-zero' },
+      g.foco ? h('button', { type: 'button', class: 'btn', id: 'gp-sem-foco', disabled: !!S.busy, onclick: act(tentarSemFoco) }, 'Tentar sem o que você procura') : null,
+      g.orcamento ? h('button', { type: 'button', class: 'btn', id: 'gp-mais-orcamento', onclick: focarOrcamento }, 'Aumentar o orçamento') : null,
+      btnSecao('gp-zero-secao')));
+  } else if (g.pronto && !g.escolhas.length) sec.append(h('p', { class: 'ajuda' }, 'Nenhum produto desta página parece servir bem para você.'));
   if (g.escolhas.length) sec.append(h('div', { class: 'achados' }, g.escolhas.map((e, i) => cartaoAchado(e, i, g))));
   if (g.pronto && g.rastro) sec.append(blocoRastro(g.rastro));
   garantirRecortes(g.escolhas.filter(e => e.look.itemIds.length).map(e => e.produto.imagem));
   return sec;
+}
+// Refaz o garimpo da mesma página; usa a página em memória ou lê de novo
+async function refazerGarimpo(opc) {
+  const g = S.av.garimpo;
+  if (S.busy || !g || !g.url) return;
+  const pg = paginaGarimpo && paginaGarimpo.url === g.url ? paginaGarimpo.p : null;
+  if (pg && !ia.semChave) return emEtapas('link', (signal, etapa) => garimpar(pg, g.url, signal, etapa, opc));
+  return analisarLink(g.url, false, true, opc);
+}
+function tentarSemFoco() {
+  if (S.busy) return;
+  S.av.foco = '';
+  return refazerGarimpo({});
+}
+function focarOrcamento() {
+  const el = document.getElementById('av-orcamento');
+  if (!el) return;
+  el.scrollIntoView({ block: 'center' });
+  el.focus({ preventScroll: true });
+  if (el.select) el.select();
 }
 // "Como cheguei aqui": só com o que já está em memória, tudo como texto
 function linhaRastro(x, sep) {
@@ -3846,6 +3981,7 @@ function blocoRastro(R) {
   const p = (id, t) => corpo.push(h('p', { id }, t));
   const opc = n => n === 1 ? '1 opção' : n + ' opções';
   p('gp-r-lidas', 'Li ' + opc(R.lidas) + ' nesta página.' + (R.fonte === 'shopify' && R.totalNaLoja > R.lidas ? ' A coleção tem ' + R.totalNaLoja + '; li as primeiras ' + R.lidas + '.' : ''));
+  if (R.foco) p('gp-r-foco', 'Você procura ' + R.foco.texto + ': ' + R.foco.casaram + ' de ' + opc(R.foco.total) + (R.foco.casaram === 1 ? ' é desse tipo.' : ' são desse tipo.'));
   if (R.orcamento) {
     if (R.foraOrcamento.length) corpo.push(subRastro('gp-r-orcamento', 'Fora pelo orçamento: ' + R.foraOrcamento.length, R.foraOrcamento));
     else p('gp-r-orcamento', 'Fora pelo orçamento: 0');
@@ -3858,10 +3994,13 @@ function blocoRastro(R) {
   const t = R.triagem;
   if (t) {
     if (t.pulou) p('gp-r-triagem', 'Poucas opções: olhei a foto de todas.');
-    else if (t.falhou) p('gp-r-triagem', 'A triagem falhou. Olhei a foto das ' + t.escolhidas + ' primeiras.');
+    else if (t.falhou) p('gp-r-triagem', 'A triagem por IA falhou. Escolhi as ' + t.escolhidas + ' pela cor medida e pelo que você procura.');
     else {
+      if (t.foraAntes) p('gp-r-triagem-antes', 'Mandei para a triagem as 80 com melhor cor e mais perto do que você procura. Outras ' + t.foraAntes + ' ficaram de fora antes.');
       p('gp-r-triagem', 'Escolhi ' + t.escolhidas + ' para olhar a foto.');
+      if (t.criterio) p('gp-r-criterio', 'O que pesou: ' + t.criterio);
       if (t.fora.length) corpo.push(subRastro('gp-r-triagem-fora', 'Ficaram de fora na triagem: ' + t.fora.length, t.fora));
+      if (t.semComentario) p('gp-r-sem-comentario', (t.fora.length ? 'Outras ' : '') + (t.semComentario === 1 ? '1 ficou de fora sem comentário.' : t.semComentario + ' ficaram de fora sem comentário.'));
     }
   }
   const k = R.ranking;
@@ -3882,7 +4021,7 @@ function blocoRastro(R) {
     }
     frases.forEach((f, i) => p('gp-r-veredito-' + i, f));
   }
-  corpo.push(h('p', { class: 'rastro-fim', id: 'gp-r-fim' }, 'As notas são um julgamento da IA, não uma medida. Rodar de novo pode mudar a ordem.'));
+  if (R.ranking) corpo.push(h('p', { class: 'rastro-fim', id: 'gp-r-fim' }, 'As notas são um julgamento da IA, não uma medida. Rodar de novo pode mudar a ordem.'));
   return h('details', {
     class: 'dobra rastro', id: 'gp-rastro', open: S.abertos.has('rastro'),
     ontoggle: e => { if (e.target !== e.currentTarget) return; if (e.target.open) S.abertos.add('rastro'); else S.abertos.delete('rastro'); }
@@ -3899,7 +4038,8 @@ function normRastro(r) {
     orcamento: typeof r.orcamento === 'number' && Number.isFinite(r.orcamento) && r.orcamento > 0 ? r.orcamento : 0,
     foraOrcamento: it(r.foraOrcamento), tamanho: r.tamanho === true, semTamanho: it(r.semTamanho),
     medidas: n(r.medidas), tentouMedir: n(r.tentouMedir),
-    triagem: t ? { pulou: t.pulou === true, falhou: t.falhou === true, escolhidas: n(t.escolhidas), fora: it(t.fora) } : null,
+    foco: ob(r.foco) && str(r.foco.texto, 120) ? { texto: str(r.foco.texto, 120), casaram: n(r.foco.casaram), total: n(r.foco.total) } : null,
+    triagem: t ? { pulou: t.pulou === true, falhou: t.falhou === true, escolhidas: n(t.escolhidas), fora: it(t.fora), criterio: str(t.criterio, 300), semComentario: n(t.semComentario), foraAntes: n(t.foraAntes) } : null,
     ranking: k ? { olhadas: n(k.olhadas), finalistas: it(k.finalistas), fora: it(k.fora) } : null,
     veredito: v ? {
       falhou: v.falhou === true, nenhum: v.nenhum === true, saiu: it(v.saiu),
@@ -4167,7 +4307,7 @@ function snapshot() {
     av: {
       desc: S.av.desc, resultado: S.av.resultado, link: S.av.link, foco: S.av.foco, orcamento: S.av.orcamento, pagina: S.av.pagina,
       secoes: snapSecoes(S.av.secoes),
-      garimpo: S.av.garimpo ? { url: S.av.garimpo.url, total: S.av.garimpo.total, fonte: S.av.garimpo.fonte, totalNaLoja: S.av.garimpo.totalNaLoja, resumo: S.av.garimpo.resumo, aviso: S.av.garimpo.aviso, escolhas: S.av.garimpo.escolhas, guardados: S.av.garimpo.guardados, pronto: S.av.garimpo.pronto, rastro: normRastro(S.av.garimpo.rastro) } : null
+      garimpo: S.av.garimpo ? { url: S.av.garimpo.url, total: S.av.garimpo.total, semTipo: S.av.garimpo.semTipo, foco: S.av.garimpo.foco, orcamento: S.av.garimpo.orcamento, fonte: S.av.garimpo.fonte, totalNaLoja: S.av.garimpo.totalNaLoja, resumo: S.av.garimpo.resumo, aviso: S.av.garimpo.aviso, escolhas: S.av.garimpo.escolhas, guardados: S.av.garimpo.guardados, pronto: S.av.garimpo.pronto, rastro: normRastro(S.av.garimpo.rastro) } : null
     },
     abertos: [...S.abertos]
   };
@@ -4272,6 +4412,7 @@ function restaurar(d) {
       S.av.garimpo = {
         url: urlOk(g.url), total: Number.isInteger(g.total) && g.total >= 0 ? g.total : 0,
         fonte: g.fonte === 'shopify' ? 'shopify' : 'html', totalNaLoja: Number.isInteger(g.totalNaLoja) && g.totalNaLoja > 0 ? g.totalNaLoja : 0, resumo: str(g.resumo, 500), aviso: str(g.aviso, 200), pronto: g.pronto === true, rastro: normRastro(g.rastro),
+        semTipo: str(g.semTipo, 120), foco: str(g.foco, 120), orcamento: g.orcamento === true,
         guardados: arr(g.guardados).map(x => urlOk(x)).filter(Boolean),
         escolhas: arr(g.escolhas).slice(0, 5).map(e => e && typeof e === 'object' ? {
           produto: normProdutoLoja(e.produto), nota: nota(e.nota), porque: str(e.porque, 300), tamanho: str(e.tamanho, 120),

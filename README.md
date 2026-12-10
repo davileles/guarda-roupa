@@ -62,7 +62,7 @@ Local: `cd server && ANTHROPIC_API_KEY=... node server.js` (porta 3000).
 - `GET /health` → `{ ok, ia, catalogo }`
 - `POST /api/ia` → `{ prompt, imagens?, urlsImagem?, nivel? }` → `{ texto, imagensUsadas }`
 - `POST /api/pagina` → `{ url }` → dados do produto ou lista de produtos da página; na página geral da loja (home), `tipo: "secoes"` com `secoes: [{ nome, url }]` tiradas do menu
-  - Tira parâmetros de rastreio (`utm_*`, `_gl`, `gclid`, `fbclid`…) antes de buscar. Coleções de lojas Shopify (`/collections/<handle>`) são lidas pelo catálogo estruturado (`products.json`, até 500 produtos): uma entrada por produto e cor, com tamanhos disponíveis (`fonte: "shopify"`, até 150 entradas, `totalNaLoja`); produto Shopify ganha `cor`, `cores` e `tamanhos` pelo `/products/<handle>.js`.
+  - Tira parâmetros de rastreio (`utm_*`, `_gl`, `gclid`, `fbclid`…) antes de buscar. Coleções de lojas Shopify (`/collections/<handle>`) são lidas pelo catálogo estruturado (`products.json`, até 500 produtos): uma entrada por produto e cor, com tamanhos disponíveis e até 8 `etiquetas` (`fonte: "shopify"`, até 500 entradas, `totalNaLoja`); produto Shopify ganha `cor`, `cores` e `tamanhos` pelo `/products/<handle>.js`.
 - `GET /api/imagem?url=` → bytes da imagem (para reduzir a foto no navegador)
 
 ## Limites e proteções
