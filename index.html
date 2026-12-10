@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Guarda-roupa virtual</title>
-<meta name="claude:search" content="Guarda-roupa virtual para montar sua ficha de estilo, catalogar suas roupas e combinar looks. Você registra medidas, tamanhos e gostos, recebe uma paleta de cores e dicas de caimento, cadastra peças com foto e pede sugestões de looks por ocasião. Também avalia se vale a pena comprar uma peça a partir do print do produto ou do link da loja, e garimpa uma página de loja inteira apontando os produtos que mais combinam com o seu perfil. Visual claro de ateliê, com fita métrica, amostras de tecido e etiquetas.">
+<meta name="claude:search" content="Guarda-roupa virtual para montar sua ficha de estilo, catalogar suas roupas e combinar looks. Você registra medidas, tamanhos e gostos, recebe a estação da sua coloração pessoal, uma paleta de cores e dicas de caimento, e cadastra peças com foto, fundo recortado e preço. Pede o look do dia pelo clima e pela ocasião, monta a mala de uma viagem com checklist, registra o que usou num diário com custo por uso e conversa com um estilista sobre o que tem no armário. Também avalia se vale a pena comprar uma peça a partir do print do produto ou do link da loja, garimpa uma página de loja inteira e mostra o look que a peça nova fecha com as suas. O que falta vira lista de compras. Visual claro de ateliê, com fita métrica, amostras de tecido e etiquetas.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Hanken+Grotesk:wght@400;500;600&display=swap">
 <style>
@@ -19,6 +19,8 @@
   --alerta:#B7791F;
   --nao:#B4443A;
   --veu:rgba(27,31,42,.45);
+  --fundo-peca:#E8E7E1;
+  --xadrez:#DEDDD6;
   --f-display:"Big Shoulders Display","Arial Narrow","Roboto Condensed","Helvetica Neue",Arial,sans-serif;
   --f-corpo:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
   --raio:5px;
@@ -37,6 +39,8 @@
     --alerta:#E3AA4E;
     --nao:#EB8076;
     --veu:rgba(0,0,0,.6);
+    --fundo-peca:#262A33;
+    --xadrez:#2F333D;
     color-scheme:dark;
   }
 }
@@ -52,6 +56,8 @@
   --alerta:#E3AA4E;
   --nao:#EB8076;
   --veu:rgba(0,0,0,.6);
+  --fundo-peca:#262A33;
+  --xadrez:#2F333D;
   color-scheme:dark;
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -292,8 +298,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
   content:"";position:absolute;top:9px;left:9px;z-index:2;width:11px;height:11px;border-radius:50%;
   background:var(--papel);border:1px solid var(--linha);
 }
-.foto-peca{position:relative;aspect-ratio:1/1;background:var(--linha);overflow:hidden}
-.foto-peca img{width:100%;height:100%;object-fit:cover}
+.foto-peca{position:relative;aspect-ratio:1/1;background:var(--fundo-peca);overflow:hidden}
+.foto-peca img{width:100%;height:100%;object-fit:contain}
 .foto-peca.sem-foto{display:flex;align-items:flex-end}
 .foto-peca.sem-foto span{display:block;width:100%;padding:6px 8px;background:var(--cartao);font-size:12px;color:var(--tinta-2);border-top:1px solid var(--linha)}
 .etiqueta-info{padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -309,8 +315,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
 .colagem{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:10px}
 .colagem.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .colagem.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
-.ladrilho{position:relative;aspect-ratio:1/1;border-radius:3px;overflow:hidden;background:var(--linha)}
-.ladrilho img{width:100%;height:100%;object-fit:cover}
+.ladrilho{position:relative;aspect-ratio:1/1;border-radius:3px;overflow:hidden;background:var(--fundo-peca)}
+.ladrilho img{width:100%;height:100%;object-fit:contain}
+.ladrilho .novo{position:absolute;top:4px;left:4px;z-index:1;padding:0 5px;border-radius:3px;background:var(--fita);color:var(--sobre-fita);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .ladrilho.sem-foto{display:flex;align-items:flex-end}
 .ladrilho.sem-foto span{display:block;width:100%;padding:3px 6px;background:var(--cartao);font-size:11px;line-height:1.3;color:var(--tinta);border-top:1px solid var(--linha);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .look-titulo{font-weight:600;font-size:16px;margin:0 0 2px}
@@ -356,7 +363,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
 /* Produtos de loja (link e garimpo) */
 .loja{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start}
 .loja-foto{width:96px;height:96px;border-radius:4px;border:1px solid var(--linha);background:var(--linha);overflow:hidden}
-.loja-foto img{width:100%;height:100%;object-fit:cover}
+.loja-foto img{width:100%;height:100%;object-fit:contain}
 .loja-dados{min-width:0}
 .loja-nome{font-weight:600;font-size:15px;line-height:1.3;margin:0 0 4px;overflow-wrap:anywhere}
 .loja-meta{font-size:13px;color:var(--tinta-2);margin:0 0 4px;overflow-wrap:anywhere}
@@ -378,15 +385,16 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
 /* Abas */
 .abas{
   position:fixed;left:0;right:0;bottom:0;z-index:30;
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
   background:var(--cartao);border-top:1px solid var(--linha);
   padding:0 max(8px,env(safe-area-inset-left)) env(safe-area-inset-bottom) max(8px,env(safe-area-inset-right));
 }
 .aba{
   position:relative;display:flex;align-items:center;justify-content:center;min-height:60px;
   font-family:var(--f-display);font-weight:700;font-size:18px;text-transform:uppercase;letter-spacing:.06em;
-  color:var(--tinta-2);text-decoration:none;
+  color:var(--tinta-2);text-decoration:none;min-width:0;overflow:hidden;white-space:nowrap;
 }
+@media (max-width:479px){.abas{padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}.aba{font-size:14px;letter-spacing:.01em}}
 .aba::before{content:"";position:absolute;top:-1px;left:18%;right:18%;height:4px;background:transparent;border-radius:0 0 2px 2px}
 .aba.ativa{color:var(--tinta)}
 .aba.ativa::before{background:var(--fita)}
@@ -416,11 +424,51 @@ dialog.folha::backdrop{background:var(--veu)}
 .folha-rodape .espaco{flex:1}
 .confirma{width:100%;margin:0 0 4px;font-weight:500}
 .foto-edicao{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
-.foto-edicao img{width:132px;height:132px;object-fit:cover;border-radius:4px;border:1px solid var(--linha)}
+.foto-edicao img{width:132px;height:132px;object-fit:contain;border-radius:4px;border:1px solid var(--linha);background:var(--fundo-peca)}
+.foto-edicao img.xadrez,.xadrez{background-color:var(--cartao);background-image:conic-gradient(var(--xadrez) 25%,transparent 0 50%,var(--xadrez) 0 75%,transparent 0);background-size:16px 16px}
 .foto-edicao .acoes{margin-top:0;flex-direction:column;align-items:stretch}
 .cor-linha{display:flex;gap:8px;align-items:center;margin-top:8px}
 .cor-linha input[type="color"]{width:52px;height:44px;padding:2px;border:1px solid var(--linha);border-radius:4px;background:var(--papel);flex-shrink:0;cursor:pointer}
 .cor-linha input[type="text"]{flex:1;min-width:0}
+
+/* Subseções de Looks */
+.segmento.cheio{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;margin:0 0 16px}
+.segmento.cheio button{padding:0 4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.segmento.cheio button+button{border-left:1px solid var(--linha)}
+.usos{font-size:12px;color:var(--tinta-2);font-variant-numeric:tabular-nums}
+.uso-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+.uso-linha .btn{min-height:44px}
+.clima-txt{font-weight:600;margin:10px 0 0}
+.numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.numero{background:var(--cartao);border:1px solid var(--linha);border-radius:var(--raio);padding:10px;min-width:0}
+.numero strong{display:block;font-family:var(--f-display);font-weight:800;font-size:26px;line-height:1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.numero strong.menor{font-family:var(--f-corpo);font-size:14px;font-weight:600;line-height:1.3}
+.numero span{display:block;font-size:12px;color:var(--tinta-2);line-height:1.3;margin-top:4px}
+.dia{background:var(--cartao);border:1px solid var(--linha);border-radius:var(--raio);padding:12px;margin:0 0 10px}
+.dia-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.dia-topo strong{font-weight:600}
+.minis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.checklist{list-style:none;margin:0;padding:0;border-top:1px solid var(--linha)}
+.checklist li{border-bottom:1px solid var(--linha)}
+.checklist label{display:grid;grid-template-columns:22px 48px minmax(0,1fr);gap:10px;align-items:center;min-height:56px;padding:6px 0;cursor:pointer}
+.checklist input{width:22px;height:22px;accent-color:var(--tinta);margin:0}
+.checklist .ladrilho{width:48px}
+.checklist .txt{min-width:0;font-size:15px;overflow-wrap:anywhere}
+.checklist .txt small{display:block;color:var(--tinta-2);font-size:13px}
+.checklist input:checked~.txt{text-decoration:line-through;color:var(--tinta-2)}
+.mala-item{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--linha)}
+.mala-item p{margin:0;min-width:0;overflow-wrap:anywhere}
+.lacuna{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--linha)}
+.lacuna p{margin:0;min-width:0;flex:1 1 140px;overflow-wrap:anywhere}
+.selo-desejo{display:inline-block;font-size:12px;color:var(--tinta-2);border:1px dashed var(--tinta-2);border-radius:3px;padding:0 6px;margin:0 0 6px}
+
+/* Estilista */
+.chat{display:flex;flex-direction:column;gap:10px;margin:0 0 16px}
+.bolha{max-width:88%;padding:10px 12px;border-radius:var(--raio);font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.bolha.eu{align-self:flex-end;background:var(--tinta);color:var(--papel)}
+.bolha.ela{align-self:flex-start;background:var(--cartao);border:1px solid var(--linha);border-left:4px solid var(--fita)}
+.bolha.parcial{opacity:.85}
+.chat-form textarea{min-height:64px}
 </style>
 </head>
 <body>
@@ -435,6 +483,7 @@ dialog.folha::backdrop{background:var(--veu)}
   <a href="#pecas" id="aba-pecas" class="aba">Peças</a>
   <a href="#looks" id="aba-looks" class="aba">Looks</a>
   <a href="#avaliar" id="aba-avaliar" class="aba">Avaliar</a>
+  <a href="#estilista" id="aba-estilista" class="aba">Estilista</a>
 </nav>
 <div id="aviso-vivo" class="toast" role="status" aria-live="polite"></div>
 <dialog id="folha" class="folha" aria-labelledby="folha-titulo"></dialog>
@@ -456,7 +505,12 @@ const MED_KEYS = ['peito','cintura','quadril','ombro','braco','perna'];
 const CAR_KEYS = ['pele','subtom','cabelo','olhos','contraste','porte'];
 const SUBTONS = ['quente','frio','neutro','oliva'];
 const CONTRASTES = ['baixo','médio','alto'];
-const TABS = ['ficha','pecas','looks','avaliar'];
+const TABS = ['ficha','pecas','looks','avaliar','estilista'];
+const ESTACOES_COR = ['Primavera Clara','Primavera Quente','Primavera Brilhante','Verão Claro','Verão Frio','Verão Suave','Outono Suave','Outono Quente','Outono Profundo','Inverno Profundo','Inverno Frio','Inverno Brilhante'];
+const SUB_LOOKS = [['hoje','Hoje'],['sugerir','Sugerir'],['mala','Mala'],['diario','Diário'],['salvos','Salvos']];
+const CLIMAS = [['quente','Quente'],['ameno','Ameno'],['frio','Frio']];
+const HOSTS_TEMPO = ['geocoding-api.open-meteo.com', 'api.open-meteo.com'];
+const MAX_LACUNAS = 20;
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const CINZA = '#9A9A9A';
 const MODO_TXT = {
@@ -515,6 +569,26 @@ function dataBR(iso) {
   const d = new Date(iso);
   return isNaN(d) ? '' : d.toLocaleDateString('pt-BR');
 }
+const pad2 = n => String(n).padStart(2, '0');
+function diaLocal(d) { d = d || new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+const DIA_RE = /^\d{4}-\d{2}-\d{2}$/;
+function dataDoDia(dia) { const [y, m, d] = dia.split('-').map(Number); return new Date(y, m - 1, d); }
+function diaCurto(dia) {
+  const d = dataDoDia(dia);
+  return isNaN(d) ? dia : d.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+function diaMenos(n) { const d = new Date(); d.setDate(d.getDate() - n); return diaLocal(d); }
+// Aceita 299,90 | 1.299,90 | R$ 299.90 | número
+function precoNum(v) {
+  if (typeof v === 'number') return Number.isFinite(v) && v > 0 && v < 1e6 ? Math.round(v * 100) / 100 : undefined;
+  let t = String(v ?? '').replace(/[^\d,.]/g, '');
+  if (!t) return undefined;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/\.\d{3}$/.test(t) || (t.match(/\./g) || []).length > 1) t = t.replace(/\./g, '');
+  return precoNum(parseFloat(t));
+}
+const fmtReais = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const fmtPrecoCampo = n => typeof n === 'number' ? n.toFixed(2).replace('.', ',').replace(/,00$/, '') : '';
 function withTimeout(p, ms) {
   let t;
   return Promise.race([
@@ -556,10 +630,17 @@ const S = {
   ai: { status: 'pending', imagesOk: false, maxImages: 0, avisoFechado: false },
   busy: null, erros: {},
   personFotos: [],
-  pecaFiltro: { status: 'tenho', cat: '' },
+  pecaFiltro: { status: 'tenho', cat: '', ordem: 'recentes' },
+  usos: [], malas: [], lacunas: [],
   sheet: null, sheetFile: null, confirmarPeca: false,
-  lk: { ocasiao: '', desejo: false, sugestoes: null, manual: { aberto: false, titulo: '', ocasiao: '', ids: [] }, filtro: '', confirmar: '' },
-  av: { desc: '', file: null, url: '', resultado: null, guardado: false, link: '', pagina: null, garimpo: null, guardando: false },
+  lk: { sub: 'hoje', ocasiao: '', desejo: false, sugestoes: null, manual: { aberto: false, titulo: '', ocasiao: '', ids: [] }, filtro: '', confirmar: '' },
+  hoje: { ocasiao: '', livre: '', clima: '', chuva: false, prev: null, sugestoes: null },
+  mala: { destino: '', dias: '5', clima: '', chuva: false, prev: null, ocasioes: [], livre: '', bagagem: 'mao', resultado: null, abertaId: '', confirmar: '' },
+  tempo: { carregando: '', erro: {} },
+  chat: { msgs: [], rascunho: '' },
+  recortes: new Map(), filaRecorte: [], recortando: false,
+  focar: '',
+  av: { desc: '', file: null, url: '', resultado: null, guardado: false, link: '', foco: '', pagina: null, garimpo: null, guardando: false },
   notaInicio: ''
 };
 const refs = {};
@@ -720,6 +801,9 @@ function docsAtuais() {
   if (S.temPerfil) out.push({ id: 'profile', data: perfilParaSalvar(S.fd, false) });
   for (const i of S.items) out.push(i);
   for (const l of S.looks) out.push(l);
+  for (const u of S.usos) out.push(u);
+  for (const m of S.malas) out.push(m);
+  if (S.lacunas.length) out.push({ id: 'lacunas', data: { tipo: 'lacunas', itens: S.lacunas } });
   return out;
 }
 
@@ -744,7 +828,44 @@ function normItem(d) {
   };
   const link = urlOk(d.link);
   if (link) o.link = link;
+  const preco = precoNum(d.preco);
+  if (preco) o.preco = preco;
   return o;
+}
+const soIds = (v, max) => uniq(arr(v).filter(x => typeof x === 'string' && x.length <= 60)).slice(0, max);
+function normUso(d, id) {
+  d = d && typeof d === 'object' ? d : {};
+  const data = DIA_RE.test(d.data) ? d.data : id.slice(4);
+  return { tipo: 'uso', data, itemIds: soIds(d.itemIds, 60), lookIds: soIds(d.lookIds, 20) };
+}
+function normCheckClima(c) {
+  c = c && typeof c === 'object' ? c : {};
+  const o = { tipo: CLIMAS.some(x => x[0] === c.tipo) ? c.tipo : '', chuva: c.chuva === true };
+  const t = str(c.texto, 200);
+  if (t) o.texto = t;
+  return o;
+}
+function normMala(d) {
+  d = d && typeof d === 'object' ? d : {};
+  const dias = Math.round(Number(d.dias));
+  return {
+    tipo: 'mala',
+    destino: str(d.destino, 80) || 'Viagem',
+    dias: Number.isFinite(dias) ? Math.max(1, Math.min(30, dias)) : 1,
+    clima: normCheckClima(d.clima),
+    ocasioes: arr(d.ocasioes).map(x => str(x, 40)).filter(Boolean).slice(0, 12),
+    bagagem: d.bagagem === 'despachada' ? 'despachada' : 'mao',
+    pecas: arr(d.pecas).map(p => p && typeof p === 'object' && typeof p.id === 'string' ? { id: p.id.slice(0, 60), motivo: str(p.motivo, 160), ok: p.ok === true } : null).filter(Boolean).slice(0, 60),
+    looks: arr(d.looks).map(l => l && typeof l === 'object' ? { dia: str(l.dia, 60) || 'Look', itemIds: soIds(l.itemIds, 10) } : null).filter(l => l && l.itemIds.length).slice(0, 40),
+    faltando: arr(d.faltando).map(x => str(x, 120)).filter(Boolean).slice(0, 8),
+    dicas: arr(d.dicas).map(x => str(x, 200)).filter(Boolean).slice(0, 8),
+    criadoEm: str(d.criadoEm, 40) || agora()
+  };
+}
+function normLacunas(d) {
+  return arr(d && d.itens).map(x => x && typeof x === 'object' ? {
+    texto: str(x.texto, 120), origem: ['looks', 'mala', 'hoje'].includes(x.origem) ? x.origem : 'looks', criadoEm: str(x.criadoEm, 40) || agora()
+  } : null).filter(x => x && x.texto).slice(-MAX_LACUNAS);
 }
 function normLook(d) {
   d = d && typeof d === 'object' ? d : {};
@@ -777,6 +898,11 @@ function normAnalise(r, geradaEm) {
     faltou: arr(r.faltou).map(s => str(s, 160)).filter(Boolean).slice(0, 8),
     geradaEm: str(geradaEm, 40) || agora()
   };
+  if ('estacao' in r) {
+    const e = ESTACOES_COR.find(x => slug(x) === slug(str(r.estacao, 40)));
+    a.estacao = e || '';
+    a.estacaoPorque = e ? str(r.estacaoPorque, 240) : '';
+  }
   if (!a.resumo && !a.paleta.length) return null;
   return a;
 }
@@ -806,6 +932,7 @@ function draftFromProfile(p) {
     gosta: s(p.gosta, 1000),
     evita: s(p.evita, 1000),
     caracteristicas: normCaracteristicas(p.caracteristicas),
+    cidade: s(p.cidade, 80),
     analise: p.analise ? normAnalise(p.analise, p.analise.geradaEm) : null
   };
 }
@@ -827,6 +954,7 @@ function perfilParaSalvar(fd, comData = true) {
     gosta: s(fd.gosta),
     evita: s(fd.evita),
     caracteristicas: pick(fd.caracteristicas, CAR_KEYS, s),
+    cidade: s(fd.cidade),
     analise: fd.analise || undefined,
     atualizadoEm: comData ? agora() : undefined
   };
@@ -835,6 +963,7 @@ function perfilParaSalvar(fd, comData = true) {
 function perfilParaPrompt(fd) {
   const p = perfilParaSalvar(fd, false);
   delete p.analise;
+  delete p.cidade;
   for (const k of ['tamanhos', 'medidas_cm', 'caracteristicas']) if (!Object.keys(p[k]).length) delete p[k];
   if (!p.ocasioes.length) delete p.ocasioes;
   return p;
@@ -859,7 +988,8 @@ function upsert(lista, id, data) {
   if (i >= 0) lista[i] = { id, data }; else lista.push({ id, data });
 }
 function carregarDocs(docs) {
-  const items = [], looks = [];
+  const items = [], looks = [], usos = [], malas = [];
+  let lacunas = [];
   for (const d of arr(docs)) {
     if (!d || typeof d.id !== 'string' || !d.data || typeof d.data !== 'object') continue;
     if (d.id === 'profile') {
@@ -867,7 +997,13 @@ function carregarDocs(docs) {
       if (!S.fdDirty) S.fd = draftFromProfile(d.data);
     } else if (d.id.startsWith('item_') && d.data.tipo === 'item') items.push({ id: d.id, data: normItem(d.data) });
     else if (d.id.startsWith('look_') && d.data.tipo === 'look') looks.push({ id: d.id, data: normLook(d.data) });
+    else if (/^uso_\d{4}-\d{2}-\d{2}$/.test(d.id) && d.data.tipo === 'uso') usos.push({ id: d.id, data: normUso(d.data, d.id) });
+    else if (d.id.startsWith('mala_') && d.data.tipo === 'mala') malas.push({ id: d.id, data: normMala(d.data) });
+    else if (d.id === 'lacunas' && d.data.tipo === 'lacunas') lacunas = normLacunas(d.data);
   }
+  S.usos = usos.sort((a, b) => b.data.data.localeCompare(a.data.data));
+  S.malas = malas.sort((a, b) => String(b.data.criadoEm).localeCompare(String(a.data.criadoEm)));
+  S.lacunas = lacunas;
   const porData = (a, b) => String(b.data.criadoEm).localeCompare(String(a.data.criadoEm));
   S.items = items.sort(porData);
   S.looks = looks.sort(porData);
@@ -911,6 +1047,192 @@ function arquivosDeImagem(lista) {
   return [...(lista || [])].filter(f => f && typeof f.type === 'string' && f.type.startsWith('image/'));
 }
 
+/* ---------- Recorte de fundo (canvas puro) ---------- */
+const RECORTE_MAX = 170 * 1024;
+const LIN = (() => { const t = new Float32Array(256); for (let i = 0; i < 256; i++) { const c = i / 255; t[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); } return t; })();
+function labDe(dados, n) {
+  // Lab aproximado (D65), 3 floats por pixel
+  const out = new Float32Array(n * 3);
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  for (let i = 0, j = 0; i < n; i++, j += 4) {
+    const r = LIN[dados[j]], g = LIN[dados[j + 1]], b = LIN[dados[j + 2]];
+    const x = f((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047);
+    const y = f(r * 0.2126 + g * 0.7152 + b * 0.0722);
+    const z = f((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883);
+    out[i * 3] = 116 * y - 16; out[i * 3 + 1] = 500 * (x - y); out[i * 3 + 2] = 200 * (y - z);
+  }
+  return out;
+}
+function recortarFundo(fonte) {
+  const falhou = c => ({ canvas: c, recortou: false });
+  const w0 = fonte.naturalWidth || fonte.width, h0 = fonte.naturalHeight || fonte.height;
+  const base = (fonte instanceof HTMLCanvasElement && Math.max(w0, h0) <= 480) ? fonte : desenhar(fonte, 480);
+  const W = base.width, H = base.height, N = W * H;
+  if (W < 24 || H < 24) return falhou(base);
+  const ctx = base.getContext('2d', { willReadFrequently: true });
+  let img;
+  try { img = ctx.getImageData(0, 0, W, H); } catch (e) { return falhou(base); }
+  const px = img.data;
+  const lab = labDe(px, N);
+  const dist = (i, L, a, b) => { const k = i * 3, x = lab[k] - L, y = lab[k + 1] - a, z = lab[k + 2] - b; return Math.sqrt(x * x + y * y + z * z); };
+  const faixa = Math.max(2, Math.round(Math.min(W, H) * 0.03));
+
+  // Perfis de borda: média e desvio por coluna (topo/base) e por linha (esquerda/direita), dentro da faixa
+  function perfil(comp, pos) { // pos(i, t) -> índice do pixel
+    const m = new Float32Array(comp * 6), dp = new Float32Array(comp);
+    for (let i = 0; i < comp; i++) {
+      let L = 0, A = 0, B = 0, R = 0, G = 0, Bl = 0;
+      for (let t = 0; t < faixa; t++) { const p = pos(i, t), k = p * 3, q = p * 4; L += lab[k]; A += lab[k + 1]; B += lab[k + 2]; R += px[q]; G += px[q + 1]; Bl += px[q + 2]; }
+      L /= faixa; A /= faixa; B /= faixa;
+      let v = 0;
+      for (let t = 0; t < faixa; t++) { const d = dist(pos(i, t), L, A, B); v += d * d; }
+      m.set([L, A, B, R / faixa, G / faixa, Bl / faixa], i * 6);
+      dp[i] = Math.sqrt(v / faixa);
+    }
+    return { m, dp, comp };
+  }
+  const topo = perfil(W, (i, t) => t * W + i);
+  const base_ = perfil(W, (i, t) => (H - 1 - t) * W + i);
+  const esq = perfil(H, (i, t) => i * W + t);
+  const dir = perfil(H, (i, t) => i * W + (W - 1 - t));
+  const perfis = [topo, base_, esq, dir];
+
+  // Cor mediana da borda (robusta a peça encostando na borda)
+  const todos = [];
+  for (const pf of perfis) for (let i = 0; i < pf.comp; i += 2) todos.push(i * 6, pf);
+  const med = k => { const v = []; for (let j = 0; j < todos.length; j += 2) v.push(todos[j + 1].m[todos[j] + k]); v.sort((a, b) => a - b); return v[v.length >> 1]; };
+  const mL = med(0), mA = med(1), mB = med(2);
+
+  // Desvio: ruído dentro da faixa + aspereza entre vizinhos (estampas); degradê suave passa
+  let somaDp = 0, somaAsp = 0, nVal = 0, nInv = 0, nTot = 0;
+  const dCor = (m, o, L, A, B) => Math.hypot(m[o] - L, m[o + 1] - A, m[o + 2] - B);
+  for (const pf of perfis) {
+    pf.ok = new Uint8Array(pf.comp);
+    for (let i = 0; i < pf.comp; i++) {
+      nTot++;
+      if (dCor(pf.m, i * 6, mL, mA, mB) > 30) { nInv++; continue; }
+      pf.ok[i] = 1; nVal++; somaDp += pf.dp[i];
+      if (i > 0 && pf.ok[i - 1]) somaAsp += Math.hypot(pf.m[i * 6] - pf.m[i * 6 - 6], pf.m[i * 6 + 1] - pf.m[i * 6 - 5], pf.m[i * 6 + 2] - pf.m[i * 6 - 4]);
+    }
+  }
+  if (!nVal || nInv / nTot > 0.35) return falhou(base);
+  const desvio = Math.max(somaDp / nVal, (somaAsp / nVal) * 3);
+  if (desvio > 9) return falhou(base);
+  // Preenche trechos inválidos do perfil com o vizinho válido mais próximo
+  for (const pf of perfis) {
+    let ult = -1;
+    for (let i = 0; i < pf.comp; i++) {
+      if (pf.ok[i]) { if (ult < i - 1) { for (let j = ult + 1; j < i; j++) { const fonteI = ult < 0 ? i : (j - ult <= i - j ? ult : i); pf.m.copyWithin(j * 6, fonteI * 6, fonteI * 6 + 6); } } ult = i; }
+    }
+    if (ult < 0) return falhou(base);
+    for (let j = ult + 1; j < pf.comp; j++) pf.m.copyWithin(j * 6, ult * 6, ult * 6 + 6);
+  }
+  // Modelo do fundo local: média das interpolações horizontal e vertical
+  const fundo = new Float32Array(N * 6);
+  for (let y = 0; y < H; y++) {
+    const t = H > 1 ? y / (H - 1) : 0;
+    for (let x = 0; x < W; x++) {
+      const u = W > 1 ? x / (W - 1) : 0, o = (y * W + x) * 6;
+      for (let c = 0; c < 6; c++) {
+        const hz = esq.m[y * 6 + c] * (1 - u) + dir.m[y * 6 + c] * u;
+        const vt = topo.m[x * 6 + c] * (1 - t) + base_.m[x * 6 + c] * t;
+        fundo[o + c] = (hz + vt) / 2;
+      }
+    }
+  }
+  const dFundo = i => dist(i, fundo[i * 6], fundo[i * 6 + 1], fundo[i * 6 + 2]);
+  const tol = Math.min(24, 10 + desvio * 1.5);
+  const tolViz = Math.min(7, 3.5 + desvio * 0.5);
+
+  // Flood fill a partir da borda (fila em TypedArray)
+  const marca = new Uint8Array(N), fila = new Int32Array(N);
+  let ini = 0, fim = 0;
+  const semente = i => { if (!marca[i] && dFundo(i) < tol) { marca[i] = 1; fila[fim++] = i; } };
+  for (let x = 0; x < W; x++) { semente(x); semente((H - 1) * W + x); }
+  for (let y = 0; y < H; y++) { semente(y * W); semente(y * W + W - 1); }
+  while (ini < fim) {
+    const p = fila[ini++], x = p % W, y = (p - x) / W;
+    const k = p * 3, L = lab[k], A = lab[k + 1], B = lab[k + 2];
+    const viz = [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1];
+    for (const n of viz) {
+      if (n < 0 || marca[n]) continue;
+      const df = dFundo(n);
+      if (df < tol || (df < tol * 2.2 && dist(n, L, A, B) < tolViz)) { marca[n] = 1; fila[fim++] = n; }
+    }
+  }
+  // Erosão de 1 px da peça (tira a franja)
+  const peca = new Uint8Array(N);
+  let nPeca = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const p = y * W + x;
+    if (marca[p]) continue;
+    if (x === 0 || y === 0 || x === W - 1 || y === H - 1 || marca[p - 1] || marca[p + 1] || marca[p - W] || marca[p + W]) continue;
+    peca[p] = 1; nPeca++;
+  }
+  const fracFundo = 1 - nPeca / N;
+  if (fracFundo < 0.08 || fracFundo > 0.92) return falhou(base);
+
+  // Alfa suavizado (caixa 3x3) e descontaminação da borda
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let s = 0, c = 0;
+    for (let dy = -1; dy <= 1; dy++) { const yy = y + dy; if (yy < 0 || yy >= H) continue; for (let dx = -1; dx <= 1; dx++) { const xx = x + dx; if (xx < 0 || xx >= W) continue; s += peca[yy * W + xx]; c++; } }
+    const p = y * W + x, q = p * 4;
+    let a = peca[p] ? (s / c) * 0.5 + 0.5 : (s / c) * 0.6;
+    if (a >= 0.99) a = 1;
+    if (a > 0 && a < 1) {
+      const aa = Math.max(a, 0.6), o = p * 6;
+      for (let ch = 0; ch < 3; ch++) {
+        const v = (px[q + ch] - (1 - aa) * fundo[o + 3 + ch]) / aa;
+        px[q + ch] = v < 0 ? 0 : v > 255 ? 255 : v;
+      }
+    }
+    px[q + 3] = Math.round(a * 255);
+    if (a > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return falhou(base);
+  const tmp = document.createElement('canvas');
+  tmp.width = W; tmp.height = H;
+  tmp.getContext('2d').putImageData(img, 0, 0);
+  const mg = Math.round(Math.max(W, H) * 0.02);
+  x0 = Math.max(0, x0 - mg); y0 = Math.max(0, y0 - mg); x1 = Math.min(W - 1, x1 + mg); y1 = Math.min(H - 1, y1 + mg);
+  const out = document.createElement('canvas');
+  out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+  out.getContext('2d').drawImage(tmp, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return { canvas: out, recortou: true };
+}
+function reduzirCanvas(c, max) {
+  const k = Math.min(1, max / Math.max(c.width, c.height, 1));
+  if (k === 1) return c;
+  const o = document.createElement('canvas');
+  o.width = Math.max(1, Math.round(c.width * k)); o.height = Math.max(1, Math.round(c.height * k));
+  const ctx = o.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(c, 0, 0, o.width, o.height);
+  return o;
+}
+// Data URL transparente que caiba no teto; '' se não couber
+function codificarRecorte(c) {
+  for (const lado of [0, 400, 340, 280]) {
+    const cc = lado ? reduzirCanvas(c, lado) : c;
+    let u = cc.toDataURL('image/webp', 0.82);
+    if (!u.startsWith('data:image/webp')) u = cc.toDataURL('image/png');
+    if (u.length <= RECORTE_MAX) return u;
+  }
+  return '';
+}
+// Prepara a foto para guardar: recorta se der, senão JPEG como antes
+async function prepararFoto(fonte, recortar) {
+  const img = (fonte instanceof HTMLCanvasElement || fonte instanceof HTMLImageElement) ? fonte : await paraImagem(fonte);
+  const base = desenhar(img, 480);
+  const jpeg = base.toDataURL('image/jpeg', 0.72);
+  if (!recortar) return { foto: jpeg, original: jpeg, recortou: false };
+  let r;
+  try { r = recortarFundo(base); } catch (e) { console.error(e); r = { recortou: false }; }
+  const url = r.recortou ? codificarRecorte(r.canvas) : '';
+  return url ? { foto: url, original: jpeg, recortou: true } : { foto: jpeg, original: jpeg, recortou: false };
+}
+
 /* ---------- Servidor próprio (só fora do Claude) ---------- */
 function erroCod(code, extra) { return Object.assign({ code }, extra || {}); }
 function codigoDoServidor(status, erro) {
@@ -919,8 +1241,17 @@ function codigoDoServidor(status, erro) {
   return 'upstream_error';
 }
 // Todo fetch do app passa por aqui. Dentro do Claude (CSP) nada é buscado.
+// Aceita caminhos do servidor próprio e, só no modo servidor, os dois hosts da previsão do tempo.
+function destinoFetch(caminho) {
+  if (!/^https:\/\//i.test(caminho)) return API_BASE + caminho;
+  let u;
+  try { u = new URL(caminho); } catch (e) { return ''; }
+  return u.protocol === 'https:' && HOSTS_TEMPO.includes(u.hostname) ? u.href : '';
+}
 async function apiFetch(caminho, init, o) {
   if (ia.modo !== 'servidor' || window.claude) throw erroCod('servidor_fora');
+  const alvo = destinoFetch(caminho);
+  if (!alvo) throw erroCod('servidor_fora');
   o = o || {};
   const ctrl = new AbortController();
   const repassa = () => ctrl.abort();
@@ -928,7 +1259,7 @@ async function apiFetch(caminho, init, o) {
   if (sig) { if (sig.aborted) ctrl.abort(); else sig.addEventListener('abort', repassa, { once: true }); }
   const t = setTimeout(() => ctrl.abort(), o.ms || 60000);
   try {
-    const r = await fetch(API_BASE + caminho, Object.assign({}, init, { signal: ctrl.signal, credentials: 'omit' }));
+    const r = await fetch(alvo, Object.assign({}, init, { signal: ctrl.signal, credentials: 'omit' }));
     if (o.blob) {
       if (!r.ok) throw erroCod('upstream_error', { status: r.status });
       return await r.blob();
@@ -954,8 +1285,53 @@ async function apiImagemBlob(url, signal) {
 }
 async function fotoDaLoja(url) {
   if (!ehHttp(url) || ia.modo !== 'servidor') return '';
-  try { return await miniaturaDataURL(await apiImagemBlob(url)); }
-  catch (e) { console.error(e); return ''; }
+  const r = await recorteDe(url);
+  return r ? r.foto : '';
+}
+// Fotos de produtos de loja: busca, reduz e recorta, uma por vez, sem travar a tela
+const esperaLoop = () => new Promise(r => setTimeout(r, 0));
+function garantirRecortes(urls) {
+  if (ia.modo !== 'servidor' || window.claude) return;
+  for (const u of urls) {
+    if (!ehHttp(u) || S.recortes.has(u)) continue;
+    S.recortes.set(u, { estado: 'pendente' });
+    S.filaRecorte.push(u);
+  }
+  if (!S.recortando && S.filaRecorte.length) setTimeout(rodarRecortes, 0);
+}
+async function rodarRecortes() {
+  if (S.recortando) return;
+  S.recortando = true;
+  try {
+    while (S.filaRecorte.length) {
+      const u = S.filaRecorte.shift();
+      await processarRecorte(u);
+      render();
+      await esperaLoop();
+    }
+  } finally { S.recortando = false; }
+}
+async function processarRecorte(u) {
+  try {
+    const blob = await apiImagemBlob(u);
+    await esperaLoop();
+    const r = await prepararFoto(blob, true);
+    S.recortes.set(u, { estado: 'ok', foto: r.foto, recortou: r.recortou });
+  } catch (e) {
+    console.error(e);
+    S.recortes.set(u, { estado: 'falhou' });
+  }
+}
+async function recorteDe(u) {
+  if (!ehHttp(u)) return null;
+  let r = S.recortes.get(u);
+  if (!r || r.estado === 'pendente') {
+    if (!r) S.recortes.set(u, { estado: 'pendente' });
+    S.filaRecorte = S.filaRecorte.filter(x => x !== u);
+    await processarRecorte(u);
+    r = S.recortes.get(u);
+  }
+  return r && r.estado === 'ok' ? r : null;
 }
 async function blobJpegBase64(fonte) {
   const c = desenhar(await paraImagem(fonte), 1280);
@@ -1032,6 +1408,21 @@ const ia = {
     const v = jsonTolerante(r.texto);
     if (v === undefined) throw erroCod('invalid_json');
     return v;
+  },
+  async texto(prompt, o) {
+    o = o || {};
+    if (this.modo === 'claude') {
+      const opts = { cache: false, signal: o.signal, modelTier: o.nivel === 'rapido' ? 'quick' : 'default' };
+      if (typeof o.onTexto === 'function') opts.onText = ev => { if (ev && typeof ev.text === 'string') o.onTexto(ev.text); };
+      const r = await this._sample(prompt, opts);
+      return r && typeof r.text === 'string' ? r.text : '';
+    }
+    if (this.modo !== 'servidor') throw erroCod('not_granted');
+    if (this.semChave) throw erroCod('sem_chave');
+    let r;
+    try { r = await apiPost('/api/ia', { prompt, nivel: o.nivel === 'rapido' ? 'rapido' : 'padrao' }, { signal: o.signal, ms: 150000 }); }
+    catch (e) { if (e && e.code === 'sem_chave') this.semChave = true; throw e; }
+    return typeof r.texto === 'string' ? r.texto : '';
   }
 };
 const iaOn = () => S.ai.status === 'ready' && ia.disponivel;
@@ -1157,11 +1548,16 @@ function render() {
   const focoId = document.activeElement && document.activeElement.id;
   const tela = h('div', { class: 'tela' + (S.ultimaTab !== S.tab ? ' entra' : '') });
   tela.append(...avisosGerais());
-  const telas = { ficha: telaFicha, pecas: telaPecas, looks: telaLooks, avaliar: telaAvaliar };
+  const telas = { ficha: telaFicha, pecas: telaPecas, looks: telaLooks, avaliar: telaAvaliar, estilista: telaEstilista };
   tela.append(...telas[S.tab]());
   $('#conteudo').replaceChildren(tela);
   S.ultimaTab = S.tab;
   if (S.sheet && $('#folha').open) renderFolha();
+  if (S.focar) {
+    const el = document.getElementById(S.focar);
+    S.focar = '';
+    if (el) { el.focus(); return; }
+  }
   if (focoId) {
     const el = document.getElementById(focoId);
     if (el && el !== document.activeElement) el.focus({ preventScroll: true });
@@ -1232,10 +1628,101 @@ function ladrilho(it) {
   if (d.foto) return h('div', { class: 'ladrilho' }, h('img', { src: d.foto, alt: d.nome, loading: 'lazy' }));
   return h('div', { class: 'ladrilho sem-foto', style: { backgroundColor: colorOf(d.cores[0] && d.cores[0].hex) } }, h('span', {}, d.nome));
 }
+function classeColagem(n) { return n <= 2 ? 'n2' : n === 4 || n > 6 ? 'n4' : ''; }
 function colagem(ids) {
   const its = ids.map(itemPorId).filter(Boolean).slice(0, 8);
-  const n = its.length <= 2 ? 'n2' : its.length === 4 || its.length > 6 ? 'n4' : '';
-  return h('div', { class: 'colagem ' + n }, its.map(ladrilho));
+  return h('div', { class: 'colagem ' + classeColagem(its.length) }, its.map(ladrilho));
+}
+// Colagem com um produto novo (ainda não guardado) na frente
+function colagemNovo(novo, ids) {
+  const its = ids.map(itemPorId).filter(Boolean).slice(0, 7);
+  const t = novo.foto
+    ? h('div', { class: 'ladrilho' }, h('img', { src: novo.foto, alt: novo.nome }), h('span', { class: 'novo' }, 'Novo'))
+    : h('div', { class: 'ladrilho sem-foto', style: { backgroundColor: colorOf(novo.hex) } }, h('span', { class: 'novo' }, 'Novo'), h('span', {}, novo.nome));
+  return h('div', { class: 'colagem ' + classeColagem(its.length + 1) }, t, its.map(ladrilho));
+}
+const temDesejo = ids => ids.some(id => { const it = itemPorId(id); return it && it.data.status === 'desejo'; });
+
+/* ---------- Usos (diário) ---------- */
+function usoDe(dia) { return S.usos.find(u => u.data.data === dia); }
+function contarUsos() {
+  const m = new Map();
+  for (const u of S.usos) for (const id of u.data.itemIds) {
+    const c = m.get(id) || { n: 0, ultima: '' };
+    c.n++; if (u.data.data > c.ultima) c.ultima = u.data.data;
+    m.set(id, c);
+  }
+  return m;
+}
+async function gravarUso(dia, itemIds, lookIds) {
+  const id = 'uso_' + dia;
+  if (!itemIds.length && !lookIds.length) {
+    if (usoDe(dia)) await store.remove(id);
+    S.usos = S.usos.filter(u => u.id !== id);
+    return;
+  }
+  const obj = { tipo: 'uso', data: dia, itemIds: uniq(itemIds), lookIds: uniq(lookIds) };
+  await store.put(id, obj);
+  upsert(S.usos, id, obj);
+  S.usos.sort((a, b) => b.data.data.localeCompare(a.data.data));
+}
+function idsTenho(ids) { return ids.filter(id => { const it = itemPorId(id); return it && it.data.status === 'tenho'; }); }
+async function registrarUso(itemIds, lookIds) {
+  const dia = diaLocal(), u = usoDe(dia);
+  const it = u ? u.data.itemIds : [], lk = u ? u.data.lookIds : [];
+  await gravarUso(dia, [...it, ...idsTenho(itemIds)], [...lk, ...lookIds]);
+}
+async function desfazerUsoLook(lookId) {
+  const dia = diaLocal(), u = usoDe(dia); if (!u) return;
+  const lookIds = u.data.lookIds.filter(x => x !== lookId);
+  const lk = S.looks.find(l => l.id === lookId);
+  const outros = new Set(lookIds.flatMap(id => { const l = S.looks.find(x => x.id === id); return l ? l.data.itemIds : []; }));
+  const tirar = new Set(lk ? lk.data.itemIds.filter(x => !outros.has(x)) : []);
+  await gravarUso(dia, u.data.itemIds.filter(x => !tirar.has(x)), lookIds);
+}
+async function desfazerUsoPeca(itemId) {
+  const dia = diaLocal(), u = usoDe(dia); if (!u) return;
+  await gravarUso(dia, u.data.itemIds.filter(x => x !== itemId), u.data.lookIds);
+}
+async function limparUsos(itemId, lookId) {
+  for (const u of S.usos.slice()) {
+    const it = u.data.itemIds.filter(x => x !== itemId), lk = u.data.lookIds.filter(x => x !== lookId);
+    if (it.length !== u.data.itemIds.length || lk.length !== u.data.lookIds.length) await gravarUso(u.data.data, it, lk);
+  }
+}
+const usadoHoje = (tipo, id) => { const u = usoDe(diaLocal()); return !!u && u.data[tipo].includes(id); };
+function textoUsos(n) { return n === 1 ? 'Usada 1 vez' : 'Usada ' + n + ' vezes'; }
+
+/* ---------- Lacunas (o que valeria ter) ---------- */
+async function guardarLacunas(textos, origem) {
+  const novos = arr(textos).map(t => str(t, 120)).filter(Boolean);
+  if (!novos.length) return;
+  const lista = S.lacunas.slice();
+  const tem = new Set(lista.map(x => x.texto.toLocaleLowerCase('pt-BR')));
+  let mudou = false;
+  for (const t of novos) {
+    const k = t.toLocaleLowerCase('pt-BR');
+    if (tem.has(k)) continue;
+    tem.add(k); mudou = true;
+    lista.push({ texto: t, origem, criadoEm: agora() });
+  }
+  if (!mudou) return;
+  const itens = lista.slice(-MAX_LACUNAS);
+  try { await store.put('lacunas', { tipo: 'lacunas', itens }); S.lacunas = itens; }
+  catch (e) { console.error(e); }
+}
+async function removerLacuna(i) {
+  const itens = S.lacunas.filter((_, j) => j !== i);
+  if (itens.length) await store.put('lacunas', { tipo: 'lacunas', itens });
+  else await store.remove('lacunas');
+  S.lacunas = itens;
+  render();
+}
+function procurarLacuna(texto) {
+  S.av.foco = texto;
+  S.focar = 'av-link';
+  if (location.hash === '#avaliar') { S.tab = 'avaliar'; render(); }
+  else location.hash = '#avaliar';
 }
 
 /* ---------- Tela: Ficha ---------- */
@@ -1426,7 +1913,7 @@ async function gerarFicha() {
   let blobs = [];
   try { blobs = await Promise.all(fotos.map(f => blobParaIA(f.blob))); }
   catch (e) { S.erros.ficha = MSG_IMAGEM; render(); return; }
-  const prompt = `Você é um consultor de imagem e estilo. Com base nos dados e, se houver, nas fotos da pessoa, monte uma ficha de estilo prática. Dados informados (campos ausentes não foram informados; não invente medidas): ${JSON.stringify(dados)}. Fotos anexas: ${blobs.length}. Se houver fotos: a primeira é do rosto ou a mais próxima disso; use-as para descrever tom de pele, subtom, cor de cabelo, cor dos olhos, nível de contraste entre pele/cabelo/olhos e porte físico aparente. Se não houver fotos, use só o que foi informado e baixe a confiança. Seja específico e direto, em português do Brasil, sem elogios e sem comentar aparência além do necessário para a escolha de roupas. Não comente saúde, peso ideal ou idade. Responda APENAS com um JSON neste formato: {"caracteristicas":{"pele":"","subtom":"quente|frio|neutro|oliva","cabelo":"","olhos":"","contraste":"baixo|médio|alto","porte":""},"resumo":"2 a 3 frases","paleta":[{"nome":"","hex":"#RRGGBB","uso":"onde usar, em até 8 palavras"}],"neutros":[{"nome":"","hex":"#RRGGBB"}],"evitar":[{"nome":"","hex":"#RRGGBB","motivo":""}],"caimento":[{"peca":"tipo de peça","recomendacao":"modelagem, comprimento e tamanho indicados"}],"modelos":[""],"confianca":"baixa|média|alta","faltou":["informação que melhoraria a análise"]}. Paleta com 8 a 10 cores, neutros com 4, evitar com 3 ou 4, caimento com 5 a 7 tipos de peça adequados à preferência de vestir e às ocasiões informadas, modelos com 5 a 8 itens.`;
+  const prompt = `Você é um consultor de imagem e estilo. Com base nos dados e, se houver, nas fotos da pessoa, monte uma ficha de estilo prática. Dados informados (campos ausentes não foram informados; não invente medidas): ${JSON.stringify(dados)}. Fotos anexas: ${blobs.length}. Se houver fotos: a primeira é do rosto ou a mais próxima disso; use-as para descrever tom de pele, subtom, cor de cabelo, cor dos olhos, nível de contraste entre pele/cabelo/olhos e porte físico aparente. Se não houver fotos, use só o que foi informado e baixe a confiança. Seja específico e direto, em português do Brasil, sem elogios e sem comentar aparência além do necessário para a escolha de roupas. Não comente saúde, peso ideal ou idade. Responda APENAS com um JSON neste formato: {"caracteristicas":{"pele":"","subtom":"quente|frio|neutro|oliva","cabelo":"","olhos":"","contraste":"baixo|médio|alto","porte":""},"resumo":"2 a 3 frases","paleta":[{"nome":"","hex":"#RRGGBB","uso":"onde usar, em até 8 palavras"}],"neutros":[{"nome":"","hex":"#RRGGBB"}],"evitar":[{"nome":"","hex":"#RRGGBB","motivo":""}],"caimento":[{"peca":"tipo de peça","recomendacao":"modelagem, comprimento e tamanho indicados"}],"modelos":[""],"confianca":"baixa|média|alta","faltou":["informação que melhoraria a análise"],"estacao":"uma das 12: ${ESTACOES_COR.join('|')}","estacaoPorque":"1 frase"}. Na estação da coloração pessoal, use exatamente um dos 12 nomes. Sem fotos, só indique a estação se os dados digitados (pele, subtom, cabelo, olhos, contraste) permitirem; senão deixe estacao e estacaoPorque como string vazia. Paleta com 8 a 10 cores, neutros com 4, evitar com 3 ou 4, caimento com 5 a 7 tipos de peça adequados à preferência de vestir e às ocasiões informadas, modelos com 5 a 8 itens.`;
   const r = await chamarIA('ficha', prompt, { nivel: 'padrao', imagens: blobs });
   if (!r) return;
   const analise = normAnalise(r, agora());
@@ -1443,8 +1930,11 @@ async function gerarFicha() {
 function resultadoAnalise(a) {
   const sec = h('section', { class: 'bloco', id: 'an-resultado', 'aria-labelledby': 'an-res-titulo' },
     h('div', { class: 'analise-topo' },
-      h('h2', { class: 'secao', id: 'an-res-titulo' }, 'Sua ficha de estilo'),
+      h('h2', { class: 'secao', id: 'an-res-titulo' }, a.estacao ? 'Sua cartela: ' + a.estacao : 'Sua ficha de estilo'),
       seloConfianca(a.confianca)),
+    a.estacao && a.estacaoPorque ? h('p', { id: 'an-estacao' }, a.estacaoPorque) : null,
+    a.estacao === undefined ? h('p', { class: 'ajuda', id: 'an-estacao' }, 'Gere a análise de novo para ver sua estação.') : null,
+    a.estacao === '' ? h('p', { class: 'ajuda', id: 'an-estacao' }, 'Faltaram dados para indicar sua estação. Envie uma foto do rosto e gere de novo.') : null,
     a.geradaEm ? h('p', { class: 'data' }, 'Gerada em ' + dataBR(a.geradaEm)) : null,
     a.resumo ? h('p', {}, a.resumo) : null);
   if (a.paleta.length) sec.append(h('h3', { class: 'sub' }, 'Cores que te favorecem'),
@@ -1485,16 +1975,35 @@ function telaPecas() {
     h('div', { class: 'segmento', role: 'group', 'aria-label': 'Mostrar' }, segBtn('tenho', 'Tenho', nTenho), segBtn('desejo', 'Lista de desejos', nDesejo)),
     h('label', { for: 'p-fil-cat', class: 'sr' }, 'Categoria'),
     h('select', { id: 'p-fil-cat', name: 'p-fil-cat', value: f.cat, onchange: e => { f.cat = e.target.value; render(); } },
-      h('option', { value: '' }, 'Todas as categorias'), CATEGORIAS.map(c => h('option', { value: c }, c)))));
+      h('option', { value: '' }, 'Todas as categorias'), CATEGORIAS.map(c => h('option', { value: c }, c))),
+    h('label', { for: 'p-ordem', class: 'sr' }, 'Ordenar'),
+    h('select', { id: 'p-ordem', name: 'p-ordem', value: f.ordem, onchange: e => { f.ordem = e.target.value; render(); } },
+      h('option', { value: 'recentes' }, 'Mais recentes'), h('option', { value: 'mais' }, 'Mais usadas'), h('option', { value: 'menos' }, 'Menos usadas'))));
+  if (f.status === 'desejo' && S.lacunas.length) out.push(blocoLacunas());
+  const usos = contarUsos();
   const lista = S.items.filter(i => i.data.status === f.status && (!f.cat || i.data.categoria === f.cat));
+  if (f.ordem !== 'recentes') {
+    const n = i => (usos.get(i.id) || { n: 0 }).n;
+    lista.sort((a, b) => f.ordem === 'mais' ? n(b) - n(a) : n(a) - n(b));
+  }
   if (!lista.length) {
     out.push(h('div', { class: 'vazio' }, h('p', {}, f.status === 'desejo' ? 'Nenhuma peça na lista de desejos com este filtro.' : 'Nenhuma peça com este filtro.')));
   } else {
-    out.push(h('div', { class: 'grade' }, lista.map(cartaoPeca)));
+    out.push(h('div', { class: 'grade' }, lista.map(it => cartaoPeca(it, usos))));
   }
   return out;
 }
-function cartaoPeca(it) {
+function blocoLacunas() {
+  const servidor = ia.aceitaLinks;
+  return h('section', { class: 'bloco', 'aria-labelledby': 'lac-titulo' },
+    h('h2', { class: 'secao', id: 'lac-titulo' }, 'Valeria ter'),
+    h('div', {}, S.lacunas.map((l, i) => h('div', { class: 'lacuna' },
+      h('p', {}, l.texto),
+      servidor ? h('button', { type: 'button', class: 'btn', id: 'lac-procurar-' + i, onclick: () => procurarLacuna(l.texto) }, 'Procurar em uma loja') : null,
+      h('button', { type: 'button', class: 'btn btn-texto', id: 'lac-rm-' + i, onclick: act(() => removerLacuna(i)) }, 'Remover')))),
+    servidor ? null : h('p', { class: 'ajuda' }, 'Para procurar em lojas, use a versão do site.'));
+}
+function cartaoPeca(it, usos) {
   const d = it.data;
   const foto = d.foto
     ? h('div', { class: 'foto-peca' }, h('img', { src: d.foto, alt: '', loading: 'lazy' }))
@@ -1507,7 +2016,8 @@ function cartaoPeca(it) {
         h('span', { class: 'bolinhas', role: 'img', 'aria-label': 'Cores: ' + (d.cores.map(c => c.nome || c.hex).join(', ') || 'não informadas') },
           d.cores.map(c => h('span', { class: 'bolinha', style: { backgroundColor: colorOf(c.hex) } }))),
         h('span', {}, fmtForm(d.formalidade))),
-      d.status === 'desejo' ? h('span', {}, h('span', { class: 'marca-desejo' }, 'Desejo')) : null));
+      d.status === 'desejo' ? h('span', {}, h('span', { class: 'marca-desejo' }, 'Desejo')) : null,
+      d.status === 'tenho' ? h('span', { class: 'usos' }, (n => n === 1 ? '1 uso' : n + ' usos')(((usos && usos.get(it.id)) || { n: 0 }).n)) : null));
 }
 
 /* ---------- Folha de edição de peça ---------- */
@@ -1524,7 +2034,9 @@ function abrirFolha(it) {
     estacao: d ? d.estacao : '',
     observacao: d ? d.observacao : '',
     foto: d ? d.foto : '',
-    link: d && d.link ? d.link : ''
+    link: d && d.link ? d.link : '',
+    preco: d && d.preco ? fmtPrecoCampo(d.preco) : '',
+    recortar: true, fotoOriginal: '', recorteMsg: ''
   };
   S.sheetFile = null;
   S.confirmarPeca = false;
@@ -1553,14 +2065,37 @@ function renderFolha() {
   const d = S.sheet; if (!d) return;
   const dlg = $('#folha');
   const focoId = document.activeElement && document.activeElement.id;
+  const ocupado = !!S.recortandoFolha;
   const fotoArea = d.foto
-    ? h('div', { class: 'foto-edicao' },
-        h('img', { src: d.foto, alt: 'Foto da peça' }),
+    ? h('div', {},
+      h('div', { class: 'foto-edicao' },
+        h('img', { src: d.foto, alt: 'Foto da peça', class: 'xadrez', id: 'i-foto-previa' }),
         h('div', { class: 'acoes' },
           h('label', { class: 'btn', for: 'i-foto' }, 'Trocar foto'),
           h('input', { type: 'file', id: 'i-foto', name: 'i-foto', accept: 'image/*', class: 'sr', onchange: act(e => { const fs = arquivosDeImagem(e.target.files); e.target.value = ''; return escolherFotoPeca(fs); }) }),
-          h('button', { type: 'button', class: 'btn', id: 'i-foto-remover', onclick: () => { d.foto = ''; S.sheetFile = null; renderFolha(); } }, 'Remover foto')))
+          S.sheetFile ? null : (d.fotoOriginal && d.foto !== d.fotoOriginal
+            ? h('button', { type: 'button', class: 'btn', id: 'i-foto-original', onclick: () => { d.foto = d.fotoOriginal; d.fotoOriginal = ''; d.recorteMsg = ''; renderFolha(); } }, 'Voltar à foto original')
+            : h('button', { type: 'button', class: 'btn', id: 'i-recortar-btn', disabled: ocupado, onclick: act(recortarFotoSalva) }, ocupado ? 'Recortando…' : 'Recortar fundo')),
+          h('button', { type: 'button', class: 'btn', id: 'i-foto-remover', onclick: () => { d.foto = ''; d.fotoOriginal = ''; d.recorteMsg = ''; S.sheetFile = null; renderFolha(); } }, 'Remover foto'))),
+      S.sheetFile ? h('label', { class: 'check', for: 'i-recortar' },
+        h('input', { type: 'checkbox', id: 'i-recortar', name: 'i-recortar', checked: d.recortar, disabled: ocupado, onchange: act(e => alternarRecorte(e.target.checked)) }),
+        'Recortar fundo') : null,
+      d.recorteMsg ? h('p', { class: 'ajuda', id: 'i-recorte-msg', role: 'status' }, d.recorteMsg) : null)
     : h('div', {}, zonaArquivo('i-foto', 'Escolher foto (opcional)', false, escolherFotoPeca), h('p', { class: 'ajuda' }, 'Fotografe a peça esticada, em fundo liso.'));
+
+  let usoBloco = null;
+  const salvo = d.id ? itemPorId(d.id) : null;
+  if (salvo && salvo.data.status === 'tenho') {
+    const c = contarUsos().get(d.id) || { n: 0, ultima: '' };
+    const hoje = usadoHoje('itemIds', d.id);
+    const linhas = [c.n ? textoUsos(c.n) + '. Última vez em ' + dataDoDia(c.ultima).toLocaleDateString('pt-BR') + '.' : 'Ainda sem uso registrado.'];
+    if (c.n && salvo.data.preco) linhas.push(fmtReais(Math.round(salvo.data.preco / c.n * 100) / 100) + ' por uso.');
+    usoBloco = h('div', { class: 'uso-linha' },
+      h('span', { id: 'i-usos' }, linhas.join(' ')),
+      hoje
+        ? h('button', { type: 'button', class: 'btn', id: 'i-desfazer-uso', onclick: act(async () => { await desfazerUsoPeca(d.id); toast('Uso de hoje desfeito.'); render(); }) }, 'Desfazer uso de hoje')
+        : h('button', { type: 'button', class: 'btn', id: 'i-usei', onclick: act(async () => { await registrarUso([d.id], []); toast('Uso registrado.'); render(); }) }, 'Usei hoje'));
+  }
 
   const iaBloco = [];
   if (iaOn() && S.ai.imagesOk && d.foto) {
@@ -1596,6 +2131,7 @@ function renderFolha() {
       h('button', { type: 'button', class: 'btn btn-texto', id: 'i-fechar', onclick: fecharFolha }, 'Fechar')),
     h('div', { class: 'folha-corpo' },
       fotoArea,
+      usoBloco,
       ehHttps(d.link) ? h('div', { class: 'acoes' }, linkLoja(d.link, 'i-link')) : null,
       S.erros.pecaFoto ? h('p', { class: 'erro', role: 'alert' }, S.erros.pecaFoto) : null,
       iaBloco,
@@ -1607,27 +2143,59 @@ function renderFolha() {
         campoSelect('i-estampa', 'Estampa', d, 'estampa', [['', 'Não informada'], ...ESTAMPAS.map(s => [s, s[0].toUpperCase() + s.slice(1)])]),
         campoSelect('i-formalidade', 'Formalidade', d, 'formalidade', FORMALIDADES),
         campoSelect('i-estacao', 'Estação', d, 'estacao', [['', 'Não informada'], ...ESTACOES.map(s => [s, s[0].toUpperCase() + s.slice(1)])]),
+        campoTexto('i-preco', 'Preço (R$)', d, 'preco', { max: 14, inputmode: 'decimal', ph: 'ex.: 149,90' }),
         campoTexto('i-obs', 'Observação', d, 'observacao', { area: true, cheio: true, max: 500, ph: 'ex.: tecido amassa fácil, comprar cinto marrom' }))),
     rodape);
   dlg.replaceChildren(form);
   if (focoId) { const el = document.getElementById(focoId); if (el && el !== document.activeElement && dlg.contains(el)) el.focus({ preventScroll: true }); }
 }
+const MSG_SEM_RECORTE = 'Não deu para recortar esta foto. Fundo liso ajuda.';
 async function escolherFotoPeca(fs) {
-  const f = fs[0]; if (!f || !S.sheet) return;
+  const f = fs[0]; const d = S.sheet; if (!f || !d) return;
   delete S.erros.pecaFoto;
+  S.recortandoFolha = true;
   try {
-    const url = await miniaturaDataURL(f);
-    if (!S.sheet) return;
-    S.sheet.foto = url; S.sheetFile = f;
+    const r = await prepararFoto(f, d.recortar);
+    if (S.sheet !== d) return;
+    d.foto = r.foto; d.fotoOriginal = r.original; S.sheetFile = f;
+    d.recorteMsg = d.recortar && !r.recortou ? MSG_SEM_RECORTE : '';
   } catch (e) {
     S.erros.pecaFoto = MSG_IMAGEM;
-  }
+  } finally { S.recortandoFolha = false; }
   renderFolha();
+}
+async function alternarRecorte(ligado) {
+  const d = S.sheet; if (!d) return;
+  d.recortar = ligado;
+  if (!ligado) { if (d.fotoOriginal) d.foto = d.fotoOriginal; d.recorteMsg = ''; renderFolha(); return; }
+  await recortarAgora(d, d.fotoOriginal || d.foto);
+}
+async function recortarFotoSalva() {
+  const d = S.sheet; if (!d || !d.foto) return;
+  const original = d.foto;
+  const ok = await recortarAgora(d, original);
+  if (ok) d.fotoOriginal = original;
+  renderFolha();
+}
+async function recortarAgora(d, fonte) {
+  S.recortandoFolha = true;
+  renderFolha();
+  try {
+    const r = await prepararFoto(fonte, true);
+    if (S.sheet !== d) return false;
+    if (r.recortou) { d.foto = r.foto; d.recorteMsg = ''; return true; }
+    d.recorteMsg = MSG_SEM_RECORTE;
+    return false;
+  } catch (e) {
+    console.error(e);
+    d.recorteMsg = MSG_SEM_RECORTE;
+    return false;
+  } finally { S.recortandoFolha = false; renderFolha(); }
 }
 async function preencherPelaFoto() {
   const d = S.sheet; if (!d || !d.foto || S.busy) return;
   let blob;
-  try { blob = await blobParaIA(S.sheetFile || d.foto); }
+  try { blob = await blobParaIA(S.sheetFile || d.fotoOriginal || d.foto); }
   catch (e) { S.erros.peca = MSG_IMAGEM; renderFolha(); return; }
   const prompt = `Esta é a foto de uma peça de roupa, calçado ou acessório. Descreva só a peça principal. Responda APENAS com JSON: {"nome":"nome curto, ex.: Camisa de linho azul-clara","categoria":"uma de: ${CATEGORIAS.join(', ')}","cores":[{"nome":"","hex":"#RRGGBB"}],"estampa":"lisa|listrada|xadrez|estampada|outra","formalidade":"casual|esporte_fino|social","estacao":"calor|frio|meia-estação|qualquer"}. No máximo 3 cores, da mais presente para a menos.`;
   const r = await chamarIA('peca', prompt, { imagens: [blob], nivel: 'rapido' });
@@ -1661,12 +2229,14 @@ async function excluirPeca(id) {
   if (!id) return;
   await store.remove(id);
   S.items = S.items.filter(i => i.id !== id);
+  await limparUsos(id, null);
   for (const lk of S.looks.slice()) {
     if (!lk.data.itemIds.includes(id)) continue;
     const ids = lk.data.itemIds.filter(x => x !== id);
     if (ids.length < 2) {
       await store.remove(lk.id);
       S.looks = S.looks.filter(l => l.id !== lk.id);
+      await limparUsos(null, lk.id);
     } else {
       const data = Object.assign({}, lk.data, { itemIds: ids });
       await store.put(lk.id, data);
@@ -1686,9 +2256,201 @@ async function excluirPeca(id) {
 function ocasioesDisponiveis() { return uniqSlug([...S.fd.ocasioes, ...OCASIOES]); }
 function telaLooks() {
   const L = S.lk;
+  if (!SUB_LOOKS.some(x => x[0] === L.sub)) L.sub = 'hoje';
+  const out = [h('h1', { class: 'titulo' }, 'Looks'),
+    h('div', { class: 'segmento cheio', role: 'group', 'aria-label': 'Seções de looks' }, SUB_LOOKS.map(([k, rot]) => h('button', {
+      type: 'button', id: 'lk-sub-' + k, 'aria-pressed': L.sub === k ? 'true' : 'false',
+      onclick: () => { L.sub = k; render(); }
+    }, rot)))];
+  const secoes = { hoje: secaoHoje, sugerir: secaoSugerir, mala: secaoMala, diario: secaoDiario, salvos: () => [listaLooks()] };
+  out.push(...secoes[L.sub]());
+  return out;
+}
+function poolTenho() { return S.items.filter(i => i.data.status === 'tenho'); }
+function listaParaPrompt(pool, max) {
+  return pool.slice(0, max || 150).map(i => ({
+    id: i.id, nome: i.data.nome, categoria: i.data.categoria,
+    cores: i.data.cores.map(c => c.nome || c.hex).filter(Boolean),
+    estampa: i.data.estampa, formalidade: i.data.formalidade, estacao: i.data.estacao, status: i.data.status
+  }));
+}
+function perfilLooks() {
+  const a = S.fd.analise;
+  return {
+    vestir: S.fd.vestir || 'não informado',
+    estacao: a && a.estacao ? a.estacao : undefined,
+    resumo: a ? a.resumo : '',
+    paleta: a ? a.paleta.map(c => c.nome) : [],
+    evitar: a ? a.evitar.map(c => c.nome) : [],
+    caimento: a ? a.caimento : [],
+    gosta: S.fd.gosta, evita: S.fd.evita
+  };
+}
+function normLooksIA(v, validos, max) {
+  return arr(v).map(l => ({
+    titulo: str(l && l.titulo, 80) || 'Look',
+    itemIds: uniq(arr(l && l.itemIds).filter(x => typeof x === 'string' && validos.has(x))).slice(0, 8),
+    porque: str(l && l.porque, 300)
+  })).filter(l => l.itemIds.length >= 2).slice(0, max);
+}
+async function salvarLookDe(s, ocasiao) {
+  const id = 'look_' + rid();
+  const obj = normLook({ tipo: 'look', titulo: s.titulo, ocasiao, itemIds: s.itemIds, porque: s.porque, criadoEm: agora(), origem: 'ia' });
+  await store.put(id, obj);
+  S.looks.unshift({ id, data: obj });
+  return id;
+}
+function avisoPoucasPecas(n) {
+  return [h('p', { class: 'ajuda' }, 'Cadastre pelo menos 3 peças que você tem para receber sugestões. Agora há ' + n + '.'),
+    h('div', { class: 'acoes' }, h('a', { class: 'btn', href: '#pecas', id: 'lk-ir-pecas' }, 'Ir para Peças'))];
+}
+function semIA(txt) { return h('p', { class: 'ajuda' }, S.ai.status === 'pending' ? textoIAIndisponivel() : txt); }
+
+/* Clima: previsão (só no site) e escolha manual (sempre) */
+function textoClima(o) {
+  const partes = [];
+  if (o.prev && o.prev.texto) partes.push('previsão: ' + o.prev.texto);
+  const t = CLIMAS.find(c => c[0] === o.clima);
+  if (t) partes.push(t[1].toLowerCase());
+  if (o.chuva) partes.push('com chuva');
+  return partes.join('; ') || 'não informado';
+}
+function blocoClima(o, pre, comBusca) {
+  const out = [];
+  if (comBusca) out.push(comBusca);
+  if (o.prev && o.prev.texto) out.push(h('p', { class: 'clima-txt', id: pre + '-prev' }, o.prev.texto));
+  if (S.tempo.erro[pre]) out.push(h('p', { class: 'erro', role: 'alert' }, S.tempo.erro[pre]));
+  out.push(h('p', { class: 'rotulo', id: pre + '-clima-rotulo', style: { marginTop: '12px' } }, 'Clima'),
+    h('div', { class: 'chips', role: 'group', 'aria-labelledby': pre + '-clima-rotulo' }, CLIMAS.map(([k, rot]) => h('button', {
+      type: 'button', class: 'chip', id: pre + '-clima-' + k, 'aria-pressed': o.clima === k ? 'true' : 'false',
+      onclick: () => { o.clima = o.clima === k ? '' : k; render(); }
+    }, rot))),
+    h('label', { class: 'check', for: pre + '-chuva' },
+      h('input', { type: 'checkbox', id: pre + '-chuva', name: pre + '-chuva', checked: o.chuva, onchange: e => { o.chuva = e.target.checked; render(); } }),
+      'Chuva'));
+  return out;
+}
+function numeros(v) { return arr(v).map(Number).filter(Number.isFinite); }
+async function buscarTempo(alvo) {
+  if (!ia.aceitaLinks || S.tempo.carregando) return;
+  const o = alvo === 'hj' ? S.hoje : S.mala;
+  const nome = str(alvo === 'hj' ? S.fd.cidade : S.mala.destino, 80);
+  if (!nome) { S.tempo.erro[alvo] = alvo === 'hj' ? 'Escreva sua cidade.' : 'Escreva o destino.'; render(); return; }
+  delete S.tempo.erro[alvo];
+  S.tempo.carregando = alvo;
+  render();
+  try {
+    if (alvo === 'hj' && S.fd.cidade !== nome) S.fd.cidade = nome;
+    if (alvo === 'hj' && !S.fdDirty) {
+      try { await store.put('profile', perfilParaSalvar(S.fd)); S.temPerfil = true; } catch (e) { console.error(e); }
+    }
+    const geo = await apiFetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(nome) + '&count=1&language=pt', { method: 'GET' }, { ms: 10000 });
+    const g = arr(geo.results)[0];
+    const lat = Number(g && g.latitude), lon = Number(g && g.longitude);
+    if (!g || !Number.isFinite(lat) || !Number.isFinite(lon)) { S.tempo.erro[alvo] = 'Não achei esse lugar. Confira o nome ou escolha o clima abaixo.'; return; }
+    const dias = alvo === 'hj' ? 1 : Math.min(16, Math.max(1, Math.round(Number(S.mala.dias)) || 1));
+    const f = await apiFetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(4) + '&longitude=' + lon.toFixed(4) +
+      '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=' + dias, { method: 'GET' }, { ms: 10000 });
+    const d = f && f.daily || {};
+    const maxs = numeros(d.temperature_2m_max), mins = numeros(d.temperature_2m_min), chuvas = numeros(d.precipitation_probability_max);
+    if (!maxs.length || !mins.length) throw erroCod('upstream_error');
+    const min = Math.round(Math.min(...mins)), max = Math.round(Math.max(...maxs));
+    const pct = chuvas.length ? Math.round(Math.max(...chuvas)) : 0;
+    const diasChuva = chuvas.filter(x => x >= 50).length;
+    const lugar = str(g.name, 60) || nome;
+    const texto = alvo === 'hj'
+      ? lugar + ': ' + min + ' a ' + max + ' °C, ' + pct + '% de chance de chuva'
+      : lugar + ': ' + min + ' a ' + max + ' °C nos próximos ' + dias + (dias === 1 ? ' dia' : ' dias') + ', ' + (diasChuva === 1 ? '1 dia com chuva provável' : diasChuva + ' dias com chuva provável');
+    o.prev = { texto, min, max, chuva: pct, diasChuva };
+    const media = (min + max) / 2;
+    o.clima = media >= 24 ? 'quente' : media <= 16 ? 'frio' : 'ameno';
+    o.chuva = alvo === 'hj' ? pct >= 50 : diasChuva > 0;
+  } catch (e) {
+    S.tempo.erro[alvo] = 'Não deu para ver o tempo agora. Escolha o clima abaixo.';
+  } finally {
+    S.tempo.carregando = '';
+    render();
+  }
+}
+function botaoTempo(alvo, rotulo) {
+  const carregando = S.tempo.carregando === alvo;
+  return h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'btn', id: alvo + '-tempo', disabled: !!S.tempo.carregando, onclick: act(() => buscarTempo(alvo)) }, carregando ? 'Vendo o tempo…' : rotulo));
+}
+function chipsOcasiao(pre, selecionada, aoClicar) {
+  return h('div', { class: 'chips', role: 'group', 'aria-labelledby': pre + '-oc-rotulo' }, ocasioesDisponiveis().map(oc => h('button', {
+    type: 'button', class: 'chip', id: pre + '-chip-' + slug(oc), 'aria-pressed': selecionada(oc) ? 'true' : 'false', onclick: () => aoClicar(oc)
+  }, oc)));
+}
+
+/* Hoje */
+function secaoHoje() {
+  const H = S.hoje;
+  const sec = h('section', { class: 'bloco', 'aria-labelledby': 'hj-titulo' }, h('h2', { class: 'secao', id: 'hj-titulo' }, 'Look de hoje'));
+  sec.append(h('p', { class: 'rotulo', id: 'hj-oc-rotulo' }, 'Ocasião de hoje'),
+    chipsOcasiao('hj', oc => H.ocasiao === oc, oc => { H.ocasiao = H.ocasiao === oc ? '' : oc; render(); }),
+    h('div', { class: 'campos' }, campoTexto('hj-livre', 'O que tem hoje?', H, 'livre', { cheio: true, max: 120, ph: 'ex.: reunião de manhã e jantar à noite' })));
+  let busca = null;
+  if (ia.aceitaLinks) {
+    busca = h('div', {},
+      h('div', { class: 'campos' }, campoTexto('hj-cidade', 'Sua cidade', S.fd, 'cidade', { cheio: true, max: 80, ph: 'ex.: São Paulo' })),
+      botaoTempo('hj', 'Ver o tempo de hoje'));
+  }
+  sec.append(...blocoClima(H, 'hj', busca));
+  const pool = poolTenho();
+  if (!iaOn()) sec.append(semIA('Sem a análise por IA, monte seus looks à mão em Sugerir.'));
+  else if (pool.length < 3) sec.append(...avisoPoucasPecas(pool.length));
+  else sec.append(h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'btn btn-pri', id: 'hj-sugerir', disabled: !!S.busy, onclick: act(sugerirHoje) }, 'Sugerir look de hoje')));
+  sec.append(...painelIA('hoje'));
+  const out = [sec];
+  const sg = H.sugestoes;
+  if (sg && sg.looks.length) {
+    out.push(h('section', { 'aria-labelledby': 'hj-res-titulo' },
+      h('h2', { class: 'secao', id: 'hj-res-titulo' }, 'Para hoje'),
+      h('div', { class: 'colunas-looks' }, sg.looks.map((lk, i) => h('article', { class: 'look' },
+        colagem(lk.itemIds),
+        h('p', { class: 'look-titulo' }, lk.titulo),
+        lk.porque ? h('p', { class: 'porque' }, lk.porque) : null,
+        h('div', { class: 'acoes' },
+          h('button', { type: 'button', class: 'btn btn-pri', id: 'hj-usei-' + i, onclick: act(() => useiSugestaoHoje(i)) }, 'Usei hoje'),
+          h('button', { type: 'button', class: 'btn', id: 'hj-salvar-' + i, onclick: act(async () => { await salvarLookDe(lk, sg.ocasiao); sg.looks.splice(i, 1); toast('Look salvo.'); render(); }) }, 'Salvar'),
+          h('button', { type: 'button', class: 'btn', id: 'hj-descartar-' + i, onclick: () => { sg.looks.splice(i, 1); render(); } }, 'Descartar')))))));
+  }
+  return out;
+}
+async function sugerirHoje() {
+  const H = S.hoje;
+  if (S.busy) return;
+  const pool = poolTenho();
+  if (pool.length < 3) return;
+  const ocasiao = [H.ocasiao, str(H.livre, 120)].filter(Boolean).join('; ') || 'dia a dia';
+  const desde = diaMenos(3), hoje = diaLocal();
+  const recentes = uniq(S.usos.filter(u => u.data.data >= desde && u.data.data < hoje).flatMap(u => u.data.itemIds)).filter(itemPorId);
+  const clima = textoClima(H);
+  const prompt = `Você é um consultor de estilo. Sugira 2 looks para a pessoa usar hoje. Use SOMENTE peças desta lista, pelos ids: ${JSON.stringify(listaParaPrompt(pool))}. Perfil da pessoa: ${JSON.stringify(perfilLooks())}. Clima de hoje: ${clima}. Ocasião de hoje: ${JSON.stringify(ocasiao)}. Peças usadas nos últimos 3 dias (evite repetir): ${JSON.stringify(recentes)}. Cada look precisa ser completo com o que existe (parte de cima, parte de baixo ou peça única, e calçado se houver na lista) e adequado ao clima e à ocasião; os 2 looks devem ser diferentes entre si. Responda APENAS com JSON: {"looks":[{"titulo":"","itemIds":[""],"porque":"1 frase ligando ao clima e à ocasião"}]}.`;
+  const r = await chamarIA('hoje', prompt, { semCache: true, nivel: 'padrao' });
+  if (!r) return;
+  const looks = normLooksIA(r.looks, new Set(pool.map(i => i.id)), 2);
+  if (!looks.length) { S.erros.hoje = 'Não deu para fechar um look com essas peças. Tente outra ocasião.'; render(); return; }
+  H.sugestoes = { ocasiao: H.ocasiao || 'Hoje', looks };
+  render();
+  const el = document.getElementById('hj-res-titulo'); if (el) el.scrollIntoView({ block: 'start' });
+}
+async function useiSugestaoHoje(i) {
+  const sg = S.hoje.sugestoes;
+  const lk = sg && sg.looks[i]; if (!lk) return;
+  const id = await salvarLookDe(lk, sg.ocasiao);
+  await registrarUso(lk.itemIds, [id]);
+  sg.looks.splice(i, 1);
+  toast('Look salvo e uso registrado.');
+  render();
+}
+
+/* Sugerir (por ocasião) e montar à mão */
+function secaoSugerir() {
+  const L = S.lk;
   const ocs = ocasioesDisponiveis();
   if (!L.ocasiao || !ocs.includes(L.ocasiao)) L.ocasiao = ocs[0];
-  const out = [h('h1', { class: 'titulo' }, 'Looks')];
+  const out = [];
 
   const sug = h('section', { class: 'bloco', 'aria-labelledby': 'lk-sug-titulo' }, h('h2', { class: 'secao', id: 'lk-sug-titulo' }, 'Montar looks'));
   if (!iaOn()) {
@@ -1732,7 +2494,6 @@ function telaLooks() {
   }
 
   out.push(blocoManual());
-  out.push(listaLooks());
   return out;
 }
 async function sugerirLooks() {
@@ -1746,15 +2507,7 @@ async function sugerirLooks() {
     cores: i.data.cores.map(c => c.nome || c.hex).filter(Boolean),
     estampa: i.data.estampa, formalidade: i.data.formalidade, estacao: i.data.estacao, status: i.data.status
   }));
-  const a = S.fd.analise;
-  const perfil = {
-    vestir: S.fd.vestir || 'não informado',
-    resumo: a ? a.resumo : '',
-    paleta: a ? a.paleta.map(c => c.nome) : [],
-    evitar: a ? a.evitar.map(c => c.nome) : [],
-    caimento: a ? a.caimento : [],
-    gosta: S.fd.gosta, evita: S.fd.evita
-  };
+  const perfil = perfilLooks();
   const prompt = `Você é um consultor de estilo. Monte de 3 a 5 looks para a ocasião: ${ocasiao}. Use SOMENTE peças desta lista, pelos ids: ${JSON.stringify(lista)}. Perfil da pessoa: ${JSON.stringify(perfil)}. Cada look precisa fazer sentido completo com o que existe (parte de cima, parte de baixo ou peça única, e calçado se houver na lista); não repita o mesmo conjunto. Se faltar um tipo de peça para fechar bons looks, diga em 'faltando'. Responda APENAS com JSON: {"looks":[{"titulo":"","itemIds":[""],"porque":"1 frase"}],"faltando":["peça que valeria ter"]}.`;
   const r = await chamarIA('looks', prompt, { semCache: true, nivel: 'padrao' });
   if (!r) return;
@@ -1768,6 +2521,7 @@ async function sugerirLooks() {
   if (!looks.length && !faltando.length) { S.erros.looks = MSG_FALHA_IA; render(); return; }
   if (!looks.length) S.erros.looks = 'Não deu para fechar looks com essas peças. Veja o que valeria ter.';
   L.sugestoes = { ocasiao, looks, faltando };
+  await guardarLacunas(faltando, 'looks');
   render();
   const el = document.getElementById('lk-res-titulo'); if (el) el.scrollIntoView({ block: 'start' });
 }
@@ -1841,9 +2595,14 @@ function listaLooks() {
     const confirmando = L.confirmar === l.id;
     return h('article', { class: 'look' },
       colagem(d.itemIds),
+      temDesejo(d.itemIds) ? h('span', { class: 'selo-desejo' }, 'Com peça da lista de desejos') : null,
       h('p', { class: 'look-titulo' }, d.titulo),
       h('p', { class: 'look-meta' }, [d.ocasiao, d.origem === 'ia' ? 'Sugerido pela IA' : 'Montado à mão'].filter(Boolean).join(' · ')),
       d.porque ? h('p', { class: 'porque' }, d.porque) : null,
+      usadoHoje('lookIds', l.id)
+        ? h('div', { class: 'uso-linha' }, h('span', {}, 'Usado hoje.'),
+            h('button', { type: 'button', class: 'btn', id: 'lk-desfazer-' + l.id, onclick: act(async () => { await desfazerUsoLook(l.id); toast('Uso de hoje desfeito.'); render(); }) }, 'Desfazer'))
+        : h('div', { class: 'uso-linha' }, h('button', { type: 'button', class: 'btn', id: 'lk-usei-' + l.id, onclick: act(async () => { await registrarUso(d.itemIds, [l.id]); toast('Uso registrado.'); render(); }) }, 'Usei hoje')),
       confirmando
         ? h('div', { class: 'acoes' }, h('span', {}, 'Excluir este look?'),
             h('button', { type: 'button', class: 'btn btn-perigo-cheio', id: 'lk-del-sim-' + l.id, onclick: act(() => excluirLook(l.id)) }, 'Excluir'),
@@ -1855,10 +2614,177 @@ function listaLooks() {
 async function excluirLook(id) {
   await store.remove(id);
   S.looks = S.looks.filter(l => l.id !== id);
+  await limparUsos(null, id);
   S.lk.confirmar = '';
   toast('Look excluído.');
   render();
 }
+
+/* Mala */
+function secaoMala() {
+  const M = S.mala;
+  const out = [];
+  const sec = h('section', { class: 'bloco', 'aria-labelledby': 'ml-titulo' }, h('h2', { class: 'secao', id: 'ml-titulo' }, 'Montar a mala'));
+  sec.append(h('div', { class: 'campos' },
+    campoTexto('ml-destino', 'Destino', M, 'destino', { max: 80, ph: 'ex.: Lisboa' }),
+    campoTexto('ml-dias', 'Dias', M, 'dias', { max: 2, inputmode: 'numeric', ph: '1 a 30' })));
+  sec.append(...blocoClima(M, 'ml', ia.aceitaLinks ? botaoTempo('ml', 'Ver previsão do destino') : null));
+  sec.append(h('p', { class: 'rotulo', id: 'ml-oc-rotulo', style: { marginTop: '12px' } }, 'Ocasiões da viagem'),
+    chipsOcasiao('ml', oc => M.ocasioes.includes(oc), oc => { const i = M.ocasioes.indexOf(oc); if (i >= 0) M.ocasioes.splice(i, 1); else M.ocasioes.push(oc); render(); }),
+    h('div', { class: 'campos' }, campoTexto('ml-livre', 'Outra ocasião', M, 'livre', { cheio: true, max: 120, ph: 'ex.: casamento na praia' })),
+    h('p', { class: 'rotulo', id: 'ml-bag-rotulo', style: { marginTop: '12px' } }, 'Bagagem'),
+    h('div', { class: 'segmento', role: 'group', 'aria-labelledby': 'ml-bag-rotulo' },
+      [['mao', 'Só de mão'], ['despachada', 'Despachada']].map(([k, rot]) => h('button', { type: 'button', id: 'ml-bag-' + k, 'aria-pressed': M.bagagem === k ? 'true' : 'false', onclick: () => { M.bagagem = k; render(); } }, rot))));
+  const pool = poolTenho();
+  if (!iaOn()) sec.append(semIA('Sem a análise por IA, a mala não pode ser montada aqui.'));
+  else if (pool.length < 3) sec.append(...avisoPoucasPecas(pool.length));
+  else sec.append(h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'btn btn-pri', id: 'ml-montar', disabled: !!S.busy, onclick: act(montarMala) }, 'Montar mala')));
+  sec.append(...painelIA('mala'));
+  out.push(sec);
+  if (M.resultado) out.push(resultadoMala(M.resultado));
+  out.push(listaMalas());
+  return out;
+}
+async function montarMala() {
+  const M = S.mala;
+  if (S.busy) return;
+  const pool = poolTenho();
+  if (pool.length < 3) return;
+  const destino = str(M.destino, 80);
+  const dias = Math.round(Number(String(M.dias).replace(',', '.')));
+  if (!destino) { S.erros.mala = 'Escreva o destino.'; render(); return; }
+  if (!Number.isFinite(dias) || dias < 1 || dias > 30) { S.erros.mala = 'Informe de 1 a 30 dias.'; render(); return; }
+  const ocasioes = uniq([...M.ocasioes, ...str(M.livre, 120).split(/[,;]/).map(x => x.trim()).filter(Boolean)]).slice(0, 12);
+  const clima = textoClima(M);
+  const bagagem = M.bagagem === 'despachada' ? 'despachada' : 'mao';
+  const prompt = `Você é um consultor de estilo montando a mala de uma viagem. Destino: ${JSON.stringify(destino)}. Número de dias: ${dias}. Clima esperado: ${clima}. Ocasiões da viagem: ${JSON.stringify(ocasioes.length ? ocasioes : ['dia a dia'])}. Bagagem: ${bagagem === 'mao' ? 'só de mão (pouco espaço: poucas peças e no máximo 2 calçados)' : 'despachada'}. Perfil da pessoa: ${JSON.stringify(perfilLooks())}. Peças que a pessoa TEM; use SOMENTE estas, pelos ids: ${JSON.stringify(listaParaPrompt(pool))}. Monte uma mala enxuta: escolha peças que combinam entre si e se repetem em mais de um look, respeitando o clima, as ocasiões e o tipo de bagagem. Dê um look por dia ou por ocasião, completo com o que existe. Em 'faltando', peças que fariam falta nessa viagem e a pessoa não tem. Em 'dicas', até 4 dicas curtas e práticas. Responda APENAS com JSON: {"pecas":[{"id":"","motivo":"curto"}],"looks":[{"dia":"Dia 1 ou ocasião","itemIds":[""]}],"faltando":[""],"dicas":[""]}.`;
+  const r = await chamarIA('mala', prompt, { semCache: true, nivel: 'padrao' });
+  if (!r) return;
+  const validos = new Set(pool.map(i => i.id));
+  const pecas = [], vistos = new Set();
+  for (const p of arr(r.pecas)) {
+    const id = p && typeof p.id === 'string' ? p.id : '';
+    if (!validos.has(id) || vistos.has(id)) continue;
+    vistos.add(id); pecas.push({ id, motivo: str(p.motivo, 160), ok: false });
+  }
+  const looks = arr(r.looks).map(l => ({ dia: str(l && l.dia, 60) || 'Look', itemIds: uniq(arr(l && l.itemIds).filter(x => typeof x === 'string' && validos.has(x))).slice(0, 10) })).filter(l => l.itemIds.length).slice(0, 40);
+  for (const l of looks) for (const id of l.itemIds) if (!vistos.has(id)) { vistos.add(id); pecas.push({ id, motivo: '', ok: false }); }
+  const faltando = arr(r.faltando).map(x => str(x, 120)).filter(Boolean).slice(0, 8);
+  const dicas = arr(r.dicas).map(x => str(x, 200)).filter(Boolean).slice(0, 8);
+  if (!pecas.length) { S.erros.mala = MSG_FALHA_IA; render(); return; }
+  M.resultado = normMala({ destino, dias, clima: { tipo: M.clima, chuva: M.chuva, texto: M.prev ? M.prev.texto : '' }, ocasioes, bagagem, pecas, looks, faltando, dicas, criadoEm: agora() });
+  M.abertaId = '';
+  await guardarLacunas(faltando, 'mala');
+  render();
+  const el = document.getElementById('ml-res-titulo'); if (el) el.scrollIntoView({ block: 'start' });
+}
+function resultadoMala(m) {
+  const M = S.mala;
+  const climaTxt = m.clima.texto || [((CLIMAS.find(c => c[0] === m.clima.tipo) || [])[1]), m.clima.chuva ? 'com chuva' : ''].filter(Boolean).join(', ');
+  const sec = h('section', { class: 'bloco', 'aria-labelledby': 'ml-res-titulo' },
+    h('h2', { class: 'secao', id: 'ml-res-titulo' }, 'Mala para ' + m.destino),
+    h('p', { class: 'look-meta' }, [m.dias + (m.dias === 1 ? ' dia' : ' dias'), m.bagagem === 'mao' ? 'Só de mão' : 'Despachada', climaTxt].filter(Boolean).join(' · ')));
+  const pecas = m.pecas.map((p, i) => ({ p, i, it: itemPorId(p.id) })).filter(x => x.it);
+  const feitas = pecas.filter(x => x.p.ok).length;
+  sec.append(h('h3', { class: 'sub', id: 'ml-ck-rotulo' }, 'Peças (' + feitas + ' de ' + pecas.length + ' na mala)'),
+    h('ul', { class: 'checklist', 'aria-labelledby': 'ml-ck-rotulo' }, pecas.map(({ p, i, it }) => h('li', {},
+      h('label', { for: 'ml-ck-' + i },
+        h('input', { type: 'checkbox', id: 'ml-ck-' + i, name: 'ml-ck-' + i, checked: p.ok, onchange: act(e => marcarMala(i, e.target.checked)) }),
+        ladrilho(it),
+        h('span', { class: 'txt' }, it.data.nome, p.motivo ? h('small', {}, p.motivo) : null))))));
+  if (m.looks.length) {
+    sec.append(h('h3', { class: 'sub' }, 'Looks'),
+      h('div', { class: 'colunas-looks' }, m.looks.map(l => h('article', { class: 'look' }, colagem(l.itemIds), h('p', { class: 'look-titulo' }, l.dia)))));
+  }
+  if (m.faltando.length) sec.append(h('h3', { class: 'sub' }, 'Valeria ter'), h('ul', { class: 'lista' }, m.faltando.map(f => h('li', {}, f))));
+  if (m.dicas.length) sec.append(h('h3', { class: 'sub' }, 'Dicas'), h('ul', { class: 'lista' }, m.dicas.map(f => h('li', {}, f))));
+  sec.append(h('div', { class: 'acoes' },
+    M.abertaId ? null : h('button', { type: 'button', class: 'btn btn-pri', id: 'ml-salvar', onclick: act(salvarMala) }, 'Salvar mala'),
+    h('button', { type: 'button', class: 'btn', id: 'ml-fechar', onclick: () => { M.resultado = null; M.abertaId = ''; render(); } }, M.abertaId ? 'Fechar mala' : 'Descartar')));
+  return sec;
+}
+async function marcarMala(i, ok) {
+  const M = S.mala, m = M.resultado;
+  if (!m || !m.pecas[i]) return;
+  m.pecas[i].ok = ok;
+  if (M.abertaId) {
+    const data = clone(m);
+    await store.put(M.abertaId, data);
+    upsert(S.malas, M.abertaId, data);
+  }
+  render();
+}
+async function salvarMala() {
+  const M = S.mala; if (!M.resultado || M.abertaId) return;
+  const id = 'mala_' + rid();
+  const data = normMala(M.resultado);
+  await store.put(id, data);
+  S.malas.unshift({ id, data });
+  M.abertaId = id;
+  toast('Mala salva.');
+  render();
+}
+function listaMalas() {
+  const M = S.mala;
+  const sec = h('section', { 'aria-labelledby': 'ml-salvas-titulo' }, h('h2', { class: 'secao', id: 'ml-salvas-titulo' }, 'Malas salvas'));
+  if (!S.malas.length) { sec.append(h('div', { class: 'vazio' }, h('p', {}, 'Nenhuma mala salva ainda.'))); return sec; }
+  sec.append(h('div', { class: 'bloco' }, S.malas.map(({ id, data: m }) => {
+    const feitas = m.pecas.filter(p => p.ok).length;
+    return h('div', { class: 'mala-item' },
+      h('p', {}, h('strong', {}, m.destino), ' · ' + m.dias + (m.dias === 1 ? ' dia' : ' dias') + ' · ' + feitas + ' de ' + m.pecas.length + ' na mala'),
+      M.confirmar === id
+        ? h('div', { class: 'acoes', style: { marginTop: '0' } }, h('span', {}, 'Excluir esta mala?'),
+            h('button', { type: 'button', class: 'btn btn-perigo-cheio', id: 'ml-del-sim-' + id, onclick: act(() => excluirMala(id)) }, 'Excluir'),
+            h('button', { type: 'button', class: 'btn', id: 'ml-del-nao-' + id, onclick: () => { M.confirmar = ''; render(); } }, 'Cancelar'))
+        : h('div', { class: 'acoes', style: { marginTop: '0' } },
+            h('button', { type: 'button', class: 'btn', id: 'ml-abrir-' + id, onclick: () => { M.resultado = clone(m); M.abertaId = id; render(); const el = document.getElementById('ml-res-titulo'); if (el) el.scrollIntoView({ block: 'start' }); } }, 'Abrir'),
+            h('button', { type: 'button', class: 'btn btn-perigo', id: 'ml-del-' + id, onclick: () => { M.confirmar = id; render(); } }, 'Excluir')));
+  })));
+  return sec;
+}
+async function excluirMala(id) {
+  const M = S.mala;
+  await store.remove(id);
+  S.malas = S.malas.filter(x => x.id !== id);
+  if (M.abertaId === id) { M.abertaId = ''; M.resultado = null; }
+  M.confirmar = '';
+  toast('Mala excluída.');
+  render();
+}
+
+/* Diário */
+function secaoDiario() {
+  const limite = diaMenos(29);
+  const recentes = S.usos.filter(u => u.data.data >= limite);
+  const cont = new Map();
+  for (const u of recentes) for (const id of u.data.itemIds) if (itemPorId(id)) cont.set(id, (cont.get(id) || 0) + 1);
+  const todos = contarUsos();
+  const nunca = poolTenho().filter(i => !todos.has(i.id)).length;
+  let mais = null;
+  for (const [id, n] of cont) if (!mais || n > mais.n) mais = { id, n };
+  const maisIt = mais && itemPorId(mais.id);
+  const out = [h('div', { class: 'numeros' },
+    h('div', { class: 'numero' }, h('strong', { id: 'dr-usadas' }, String(cont.size)), h('span', {}, 'peças usadas em 30 dias')),
+    h('div', { class: 'numero' }, h('strong', { id: 'dr-nunca' }, String(nunca)), h('span', {}, 'peças nunca usadas')),
+    h('div', { class: 'numero' }, h('strong', { class: 'menor', id: 'dr-mais' }, maisIt ? maisIt.data.nome : 'Nenhuma'), h('span', {}, maisIt ? 'a mais usada (' + mais.n + (mais.n === 1 ? ' vez)' : ' vezes)') : 'a mais usada')))];
+  const sec = h('section', { 'aria-labelledby': 'dr-titulo' }, h('h2', { class: 'secao', id: 'dr-titulo' }, 'Últimos 30 dias'));
+  if (!recentes.length) {
+    sec.append(h('div', { class: 'vazio' }, h('p', {}, 'Nenhum uso registrado nos últimos 30 dias.'), h('p', { class: 'ajuda' }, 'Toque em Usei hoje em um look salvo ou na folha de uma peça.')));
+  } else {
+    for (const u of recentes) {
+      const its = u.data.itemIds.map(itemPorId).filter(Boolean);
+      const lks = u.data.lookIds.map(id => S.looks.find(l => l.id === id)).filter(Boolean);
+      sec.append(h('article', { class: 'dia' },
+        h('div', { class: 'dia-topo' }, h('strong', {}, diaCurto(u.data.data)),
+          h('button', { type: 'button', class: 'btn btn-texto', id: 'dr-rm-' + u.data.data, onclick: act(async () => { await gravarUso(u.data.data, [], []); toast('Registro removido.'); render(); }) }, 'Remover registro')),
+        lks.length ? h('p', { class: 'look-meta' }, lks.map(l => l.data.titulo).join(' · ')) : null,
+        its.length ? h('div', { class: 'minis' }, its.slice(0, 12).map(ladrilho)) : h('p', { class: 'ajuda' }, 'As peças deste dia foram excluídas.')));
+    }
+  }
+  out.push(sec);
+  return out;
+}
+
 
 /* ---------- Tela: Avaliar ---------- */
 function telaAvaliar() {
@@ -1879,6 +2805,9 @@ function telaAvaliar() {
   }
   if (ia.aceitaLinks) {
     out.push(h('form', { id: 'av-link-form', class: 'bloco', novalidate: true, onsubmit: act(e => { e.preventDefault(); return analisarLink(); }) },
+      h('div', { class: 'campo', style: { marginBottom: '12px' } },
+        h('label', { for: 'av-foco' }, 'O que você procura? (opcional)'),
+        h('input', { type: 'text', id: 'av-foco', name: 'av-foco', autocomplete: 'off', maxlength: 120, placeholder: 'ex.: calça de alfaiataria cinza', value: A.foco, oninput: e => { A.foco = e.target.value; } })),
       h('div', { class: 'campo' },
         h('label', { for: 'av-link' }, 'Link do produto ou da loja'),
         h('input', {
@@ -1946,7 +2875,14 @@ function pecasTenho() {
   }));
 }
 function promptAvaliacao(perfil, tenho, produtoTxt, extra) {
-  return `Você é um consultor de estilo avaliando uma possível compra. Perfil: ${JSON.stringify(perfil)}. Peças que a pessoa já tem: ${JSON.stringify(tenho)}. Produto: ${produtoTxt}. Avalie com franqueza. Responda APENAS com JSON: {"nome":"nome curto do produto","categoria":"uma de: ${CATEGORIAS.join(', ')}","cores":[{"nome":"","hex":"#RRGGBB"}],"nota":0 a 10,"veredito":"comprar|pensar|deixar","cor":"como a cor conversa com a paleta, 1 frase","caimento":"o que observar no corte e que tamanho pedir, 1 a 2 frases","combinaCom":["ids de peças que a pessoa já tem"],"ressalvas":[""],"jaTemParecido":"id de peça parecida ou vazio"}.${extra || ''}`;
+  return `Você é um consultor de estilo avaliando uma possível compra. Perfil: ${JSON.stringify(perfil)}. Peças que a pessoa já tem: ${JSON.stringify(tenho)}. Produto: ${produtoTxt}. Avalie com franqueza. Em 'look', monte um look completo com este produto e peças que a pessoa já tem (parte de cima, parte de baixo e calçado, se houver); não inclua o produto novo entre os ids. Responda APENAS com JSON: {"nome":"nome curto do produto","categoria":"uma de: ${CATEGORIAS.join(', ')}","cores":[{"nome":"","hex":"#RRGGBB"}],"nota":0 a 10,"veredito":"comprar|pensar|deixar","cor":"como a cor conversa com a paleta, 1 frase","caimento":"o que observar no corte e que tamanho pedir, 1 a 2 frases","combinaCom":["ids de peças que a pessoa já tem"],"ressalvas":[""],"jaTemParecido":"id de peça parecida ou vazio","look":{"titulo":"","itemIds":["ids de peças que a pessoa já tem que fecham um look com este produto"]}}.${extra || ''}`;
+}
+function normLookCompra(look, combina, tenhoIds) {
+  const l = look && typeof look === 'object' ? look : null;
+  return {
+    titulo: str(l && l.titulo, 80),
+    itemIds: uniq(arr(l ? l.itemIds : combina).filter(x => typeof x === 'string' && (!tenhoIds || tenhoIds.has(x)))).slice(0, 8)
+  };
 }
 function normResultado(r, tenhoIds) {
   if (!r || typeof r !== 'object') return null;
@@ -1962,6 +2898,7 @@ function normResultado(r, tenhoIds) {
     combinaCom: uniq(arr(r.combinaCom).filter(x => typeof x === 'string' && tenhoIds.has(x))).slice(0, 12),
     ressalvas: arr(r.ressalvas).map(s => str(s, 200)).filter(Boolean).slice(0, 6),
     jaTemParecido: typeof r.jaTemParecido === 'string' && tenhoIds.has(r.jaTemParecido) ? r.jaTemParecido : '',
+    look: normLookCompra(r.look, r.combinaCom, tenhoIds),
     preco: '', link: '', imagem: ''
   };
   if (!res.veredito && res.nota === null) return null;
@@ -2072,7 +3009,9 @@ async function garimpar(p, url, signal, etapa) {
   etapa('Escolhendo candidatos…');
   const perfil = perfilAvaliacao();
   const lista = produtos.map((x, i) => [i, x.nome, x.preco || '']);
-  const pTriagem = `Você é um consultor de estilo fazendo a triagem de uma página de loja. Perfil da pessoa: ${JSON.stringify(perfil)}. Produtos da página (índice, nome, preço): ${JSON.stringify(lista)}. Escolha até 8 que mais têm chance de servir bem a essa pessoa em cor, modelo e ocasião, sem repetir variações do mesmo produto. Responda APENAS com JSON: {"indices":[números]}`;
+  const foco = str(A.foco, 120);
+  const txtFoco = foco ? ` A pessoa procura especificamente: ${JSON.stringify(foco)}. Priorize isso.` : '';
+  const pTriagem = `Você é um consultor de estilo fazendo a triagem de uma página de loja. Perfil da pessoa: ${JSON.stringify(perfil)}.${txtFoco} Produtos da página (índice, nome, preço): ${JSON.stringify(lista)}. Escolha até 8 que mais têm chance de servir bem a essa pessoa em cor, modelo e ocasião, sem repetir variações do mesmo produto. Responda APENAS com JSON: {"indices":[números]}`;
   const t = await ia.json(pTriagem, { nivel: 'rapido', signal });
   let idx = uniq(arr(t && t.indices).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < produtos.length)).slice(0, 8);
   if (!idx.length) {
@@ -2086,7 +3025,7 @@ async function garimpar(p, url, signal, etapa) {
   const tenho = pecasTenho().map(x => ({ id: x.id, nome: x.nome, categoria: x.categoria, cores: x.cores }));
   const listaC = cands.map((c, i) => [i, c.nome, c.preco || '']);
   const semFoto = urls.length < cands.length ? ` Só os ${urls.length} primeiros candidatos têm foto anexa; os demais avalie pelo nome.` : '';
-  const pRank = `Você é um consultor de estilo. Perfil: ${JSON.stringify(perfil)}. Peças que a pessoa já tem: ${JSON.stringify(tenho)}. Candidatos, na mesma ordem das imagens anexas (índice, nome, preço): ${JSON.stringify(listaC)}.${semFoto} Se alguma foto não vier, apoie-se no nome. Avalie cada um olhando a foto e escolha os melhores, no máximo 5, do melhor para o pior. Seja franco; se nenhum servir, devolva lista vazia e explique em 'resumo'. Responda APENAS com JSON: {"resumo":"1 a 2 frases","escolhas":[{"indice":0,"nota":0,"porque":"1 frase sobre cor e modelo","tamanho":"que tamanho pedir, se der para dizer","combinaCom":["ids"]}]}`;
+  const pRank = `Você é um consultor de estilo. Perfil: ${JSON.stringify(perfil)}.${txtFoco} Peças que a pessoa já tem: ${JSON.stringify(tenho)}. Candidatos, na mesma ordem das imagens anexas (índice, nome, preço): ${JSON.stringify(listaC)}.${semFoto} Se alguma foto não vier, apoie-se no nome. Avalie cada um olhando a foto e escolha os melhores, no máximo 5, do melhor para o pior. Para cada escolha, monte em 'look' um look completo com o produto e peças que a pessoa já tem (parte de cima, parte de baixo e calçado, se houver), sem contar o produto novo entre os ids. Seja franco; se nenhum servir, devolva lista vazia e explique em 'resumo'. Responda APENAS com JSON: {"resumo":"1 a 2 frases","escolhas":[{"indice":0,"nota":0,"porque":"1 frase sobre cor e modelo","tamanho":"que tamanho pedir, se der para dizer","look":{"titulo":"","itemIds":["ids de peças que a pessoa já tem que fecham um look com este produto"]}}]}`;
   const r = await ia.json(pRank, { nivel: 'padrao', urlsImagem: urls, signal });
   if (!r || typeof r !== 'object') { S.erros.link = MSG_FALHA_IA; return; }
   const tenhoIds = new Set(tenho.map(x => x.id));
@@ -2102,7 +3041,7 @@ async function garimpar(p, url, signal, etapa) {
       nota: e.nota !== null && e.nota !== '' && Number.isFinite(n) ? Math.max(0, Math.min(10, Math.round(n * 10) / 10)) : null,
       porque: str(e.porque, 300),
       tamanho: str(e.tamanho, 120),
-      combinaCom: uniq(arr(e.combinaCom).filter(x => typeof x === 'string' && tenhoIds.has(x))).slice(0, 8)
+      look: normLookCompra(e.look, e.combinaCom, tenhoIds)
     });
     if (escolhas.length >= 5) break;
   }
@@ -2138,12 +3077,66 @@ function blocoGarimpo(g) {
   if (g.resumo) sec.append(h('p', {}, g.resumo));
   if (g.pronto && !g.escolhas.length) sec.append(h('p', { class: 'ajuda' }, 'Nenhum produto desta página parece servir bem para você.'));
   if (g.escolhas.length) sec.append(h('div', { class: 'achados' }, g.escolhas.map((e, i) => cartaoAchado(e, i, g))));
+  garantirRecortes(g.escolhas.filter(e => e.look.itemIds.length).map(e => e.produto.imagem));
   return sec;
+}
+// Look com o produto novo: espera o recorte ficar pronto (no site) e então mostra a colagem
+function blocoLookNovo(novo, look, pre, salvo, aoSalvar) {
+  if (!look || !look.itemIds.some(itemPorId)) return null;
+  const rc = novo.imagem && ia.modo === 'servidor' ? S.recortes.get(novo.imagem) : null;
+  const pendente = rc && rc.estado === 'pendente';
+  const foto = rc && rc.estado === 'ok' ? rc.foto : '';
+  return h('div', { class: 'par' }, h('b', {}, 'Look com esta peça'),
+    pendente
+      ? h('p', { class: 'ajuda', id: pre + '-look-pendente' }, 'Montando o look…')
+      : h('div', { id: pre + '-look' }, colagemNovo({ foto, nome: novo.nome, hex: novo.hex }, look.itemIds), look.titulo ? h('p', { class: 'look-titulo' }, look.titulo) : null),
+    h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'btn', id: pre + '-salvar-look', disabled: salvo || S.av.guardando, onclick: act(aoSalvar) }, salvo ? 'Look salvo' : 'Salvar look com esta peça')));
+}
+// Cria (ou reutiliza) o item da lista de desejos para um produto avaliado nesta sessão
+async function itemDaCompra(alvo, dados) {
+  if (alvo.itemId && itemPorId(alvo.itemId)) return alvo.itemId;
+  let foto = '';
+  if (dados.imagem) foto = await fotoDaLoja(dados.imagem);
+  else if (dados.arquivo) { try { foto = (await prepararFoto(dados.arquivo, true)).foto; } catch (e) { foto = ''; } }
+  const id = 'item_' + rid();
+  const obj = normItem({ tipo: 'item', status: 'desejo', nome: dados.nome, categoria: dados.categoria || 'Outros', cores: dados.cores || [], formalidade: 'casual', observacao: dados.obs, foto, link: dados.link || '', preco: precoNum(dados.preco), criadoEm: agora() });
+  await store.put(id, obj);
+  upsert(S.items, id, obj);
+  alvo.itemId = id;
+  return id;
+}
+async function salvarLookCompra(alvo, dados) {
+  if (S.av.guardando) return;
+  const look = alvo.look;
+  if (alvo.lookId && S.looks.some(l => l.id === alvo.lookId)) return;
+  const ids = look.itemIds.filter(itemPorId);
+  if (!ids.length) return;
+  S.av.guardando = true;
+  render();
+  try {
+    const novoId = await itemDaCompra(alvo, dados);
+    const id = 'look_' + rid();
+    const obj = normLook({ tipo: 'look', titulo: look.titulo || 'Look com ' + str(dados.nome, 60), ocasiao: 'Compra', itemIds: [novoId, ...ids], porque: dados.porque || '', criadoEm: agora(), origem: 'ia' });
+    await store.put(id, obj);
+    S.looks.unshift({ id, data: obj });
+    alvo.lookId = id;
+    toast('Look salvo com a peça na lista de desejos.');
+  } finally {
+    S.av.guardando = false;
+    render();
+  }
+}
+function dadosAchado(e) {
+  const obs = [
+    'Garimpo: ' + (e.nota !== null ? 'nota ' + e.nota + '/10.' : '') + (e.porque ? ' ' + e.porque : ''),
+    e.tamanho ? 'Tamanho: ' + e.tamanho + '.' : '',
+    e.produto.preco ? 'Preço: ' + e.produto.preco + '.' : ''
+  ].filter(Boolean).join(' ');
+  return { nome: e.produto.nome || 'Peça garimpada', imagem: e.produto.imagem, link: e.produto.url, preco: e.produto.preco, obs, porque: e.porque };
 }
 function cartaoAchado(e, i, g) {
   const p = e.produto;
   const guardado = g.guardados.includes(p.url);
-  const comb = e.combinaCom.map(itemPorId).filter(Boolean);
   return h('article', { class: 'achado' },
     h('div', { class: 'loja' },
       h('div', { class: 'loja-foto' }, imgLoja(p.imagem, p.nome)),
@@ -2153,8 +3146,7 @@ function cartaoAchado(e, i, g) {
         e.nota !== null ? h('p', { class: 'nota-p', 'aria-label': 'Nota ' + e.nota + ' de 10' }, String(e.nota).replace('.', ','), h('small', {}, '/10')) : null)),
     e.porque ? h('div', { class: 'par' }, h('b', {}, 'Por quê'), h('span', {}, e.porque)) : null,
     e.tamanho ? h('div', { class: 'par' }, h('b', {}, 'Tamanho'), h('span', {}, e.tamanho)) : null,
-    comb.length ? h('div', { class: 'par' }, h('b', {}, 'Combina com'),
-      h('div', { class: 'combina' }, comb.map(it => h('figure', {}, ladrilho(it), h('figcaption', {}, it.data.nome))))) : null,
+    blocoLookNovo({ imagem: p.imagem, nome: p.nome || 'Produto', hex: '' }, e.look, 'gp-' + i, !!(e.lookId && S.looks.some(l => l.id === e.lookId)), () => salvarLookCompra(e, dadosAchado(e))),
     h('div', { class: 'acoes' },
       linkLoja(p.url, 'gp-abrir-' + i),
       h('button', { type: 'button', class: 'btn', id: 'gp-guardar-' + i, disabled: guardado || S.av.guardando, onclick: act(() => guardarAchado(i)) }, guardado ? 'Guardado na lista de desejos' : 'Guardar na lista de desejos'),
@@ -2167,16 +3159,7 @@ async function guardarAchado(i) {
   S.av.guardando = true;
   render();
   try {
-    const foto = await fotoDaLoja(e.produto.imagem);
-    const obs = [
-      'Garimpo: ' + (e.nota !== null ? 'nota ' + e.nota + '/10.' : '') + (e.porque ? ' ' + e.porque : ''),
-      e.tamanho ? 'Tamanho: ' + e.tamanho + '.' : '',
-      e.produto.preco ? 'Preço: ' + e.produto.preco + '.' : ''
-    ].filter(Boolean).join(' ');
-    const id = 'item_' + rid();
-    const obj = normItem({ tipo: 'item', status: 'desejo', nome: e.produto.nome || 'Peça garimpada', categoria: 'Outros', cores: [], formalidade: 'casual', observacao: obs, foto, link: e.produto.url, criadoEm: agora() });
-    await store.put(id, obj);
-    upsert(S.items, id, obj);
+    await itemDaCompra(e, dadosAchado(e));
     g.guardados.push(e.produto.url);
     toast('Peça guardada na lista de desejos.');
   } finally {
@@ -2204,31 +3187,113 @@ function resultadoAvaliacao(r) {
   if (comb.length) sec.append(h('h3', { class: 'sub' }, 'Combina com o que você tem'),
     h('div', { class: 'combina' }, comb.map(it => h('figure', {}, ladrilho(it), h('figcaption', {}, it.data.nome)))));
   if (r.ressalvas.length) sec.append(h('h3', { class: 'sub' }, 'Ressalvas'), h('ul', { class: 'lista' }, r.ressalvas.map(s => h('li', {}, s))));
+  if (r.look && r.look.itemIds.length) {
+    if (r.imagem) garantirRecortes([r.imagem]);
+    const bl = blocoLookNovo({ imagem: r.imagem, nome: r.nome || 'Produto', hex: r.cores[0] && r.cores[0].hex }, r.look, 'av', !!(r.lookId && S.looks.some(l => l.id === r.lookId)), () => salvarLookCompra(r, dadosResultado(r)));
+    if (bl) sec.append(bl);
+  }
   sec.append(h('div', { class: 'acoes' },
     linkLoja(r.link, 'av-abrir-loja'),
     h('button', { type: 'button', class: 'btn', id: 'av-guardar', disabled: S.av.guardado || S.av.guardando, onclick: act(guardarDesejo) },
       S.av.guardado ? 'Guardado na lista de desejos' : 'Guardar na lista de desejos')));
   return sec;
 }
+function dadosResultado(r) {
+  const obs = ['Avaliação: ' + (r.nota !== null ? 'nota ' + r.nota + '/10, ' : '') + r.veredito + '.', r.caimento, r.preco ? 'Preço: ' + r.preco + '.' : ''].filter(Boolean).join(' ');
+  return { nome: r.nome || 'Peça avaliada', categoria: r.categoria, cores: r.cores, imagem: r.link ? r.imagem : '', arquivo: r.link ? null : S.av.file, link: r.link || '', preco: r.preco, obs, porque: r.cor };
+}
 async function guardarDesejo() {
   const r = S.av.resultado; if (!r || S.av.guardado || S.av.guardando) return;
   S.av.guardando = true;
   try {
-    let foto = '';
-    if (r.link) foto = await fotoDaLoja(r.imagem);
-    else if (S.av.file) { try { foto = await miniaturaDataURL(S.av.file); } catch (e) { foto = ''; } }
-    const rot = { comprar: 'comprar', pensar: 'pensar', deixar: 'deixar' };
-    const obs = ['Avaliação: ' + (r.nota !== null ? 'nota ' + r.nota + '/10, ' : '') + rot[r.veredito] + '.', r.caimento, r.preco ? 'Preço: ' + r.preco + '.' : ''].filter(Boolean).join(' ');
-    const id = 'item_' + rid();
-    const obj = normItem({ tipo: 'item', status: 'desejo', nome: r.nome || 'Peça avaliada', categoria: r.categoria, cores: r.cores, formalidade: 'casual', observacao: obs, foto, link: r.link || '', criadoEm: agora() });
-    await store.put(id, obj);
-    upsert(S.items, id, obj);
+    await itemDaCompra(r, dadosResultado(r));
     S.av.guardado = true;
     toast('Peça guardada na lista de desejos.');
   } finally {
     S.av.guardando = false;
     render();
   }
+}
+
+/* ---------- Tela: Estilista ---------- */
+const CHAT_SUGESTOES = ['Isto combina?', 'O que usar em um jantar?', 'Que peça me falta?'];
+function telaEstilista() {
+  const C = S.chat;
+  const out = [h('div', { class: 'topo-linha' }, h('h1', { class: 'titulo' }, 'Estilista'),
+    C.msgs.length ? h('button', { type: 'button', class: 'btn btn-texto', id: 'ch-limpar', disabled: !!(S.busy && S.busy.chave === 'chat'), onclick: () => { C.msgs = []; delete S.erros.chat; render(); } }, 'Limpar conversa') : null)];
+  if (!iaOn()) { out.push(h('p', { class: 'ajuda' }, textoIAIndisponivel())); return out; }
+  const falando = S.busy && S.busy.chave === 'chat';
+  const chat = h('div', { class: 'chat', id: 'ch-lista', 'aria-live': 'polite' });
+  if (!C.msgs.length) {
+    chat.append(h('p', { class: 'bolha ela' }, 'Pergunte sobre combinações, ocasiões ou o que falta no seu guarda-roupa.'));
+  }
+  for (const m of C.msgs) chat.append(h('p', { class: 'bolha ' + (m.papel === 'eu' ? 'eu' : 'ela') }, m.texto));
+  if (falando) chat.append(h('p', { class: 'bolha ela parcial', id: 'ch-parcial' }, S.busy.parcial || 'Pensando…'));
+  out.push(chat);
+  if (!C.msgs.length && !falando) {
+    out.push(h('div', { class: 'chips', style: { margin: '0 0 16px' } }, CHAT_SUGESTOES.map((t, i) => h('button', { type: 'button', class: 'chip', id: 'ch-sug-' + i, onclick: act(() => enviarChat(t)) }, t))));
+  }
+  const campo = h('textarea', {
+    id: 'ch-texto', name: 'ch-texto', rows: 2, maxlength: 800, placeholder: 'Escreva sua pergunta', value: C.rascunho,
+    oninput: e => { C.rascunho = e.target.value; },
+    onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!falando) act(() => enviarChat(C.rascunho))(); } }
+  });
+  out.push(h('form', { class: 'chat-form', id: 'ch-form', novalidate: true, onsubmit: act(e => { e.preventDefault(); return enviarChat(C.rascunho); }) },
+    h('label', { for: 'ch-texto', class: 'sr' }, 'Sua pergunta'), campo,
+    h('div', { class: 'acoes' },
+      falando
+        ? h('button', { type: 'button', class: 'btn', id: 'ch-parar', onclick: pararIA }, 'Parar')
+        : h('button', { type: 'submit', class: 'btn btn-pri', id: 'ch-enviar', disabled: !!S.busy }, 'Enviar')),
+    S.erros.chat ? h('p', { class: 'erro', role: 'alert' }, S.erros.chat) : null));
+  return out;
+}
+function promptEstilista() {
+  const pecas = S.items.slice(0, 120).map(i => ({ nome: i.data.nome, categoria: i.data.categoria, cores: i.data.cores.map(c => c.nome || c.hex).filter(Boolean), status: i.data.status === 'desejo' ? 'lista de desejos' : 'tenho' }));
+  const conversa = S.chat.msgs.slice(-8).map(m => (m.papel === 'eu' ? 'Pessoa: ' : 'Estilista: ') + m.texto).join('\n');
+  return 'Você é o consultor de estilo desta pessoa. Responda em português do Brasil, direto, em até 120 palavras, sem elogios vazios. Quando citar uma peça do guarda-roupa, use o nome exato dela. Não invente peças que a pessoa não tem; se faltar algo, diga. Não comente saúde nem peso. Não use markdown.\n\n' +
+    'Perfil: ' + JSON.stringify(perfilLooks()) + '\n\n' +
+    'Peças do guarda-roupa: ' + JSON.stringify(pecas) + '\n\n' +
+    'Conversa:\n' + conversa + '\nEstilista:';
+}
+async function enviarChat(texto) {
+  const C = S.chat;
+  const t = str(texto, 800);
+  if (!t || S.busy || !iaOn()) return;
+  C.msgs.push({ papel: 'eu', texto: t });
+  C.rascunho = '';
+  const ctrl = new AbortController();
+  S.busy = { chave: 'chat', ctrl, texto: '', parcial: '' };
+  delete S.erros.chat;
+  render();
+  rolarChat();
+  const prompt = promptEstilista();
+  try {
+    const r = await ia.texto(prompt, {
+      nivel: 'padrao', signal: ctrl.signal,
+      onTexto: txt => {
+        if (!S.busy || S.busy.ctrl !== ctrl) return;
+        S.busy.parcial = txt;
+        const el = document.getElementById('ch-parcial'); if (el) el.textContent = txt;
+      }
+    });
+    const resp = str(r, 4000);
+    if (resp) C.msgs.push({ papel: 'estilista', texto: resp });
+    else S.erros.chat = MSG_FALHA_IA;
+  } catch (e) {
+    const parcial = S.busy && S.busy.parcial;
+    if (ctrl.signal.aborted || (e && e.code === 'cancelled')) { if (str(parcial, 4000)) C.msgs.push({ papel: 'estilista', texto: str(parcial, 4000) }); }
+    else tratarErroIA('chat', e);
+  } finally {
+    if (S.busy && S.busy.ctrl === ctrl) S.busy = null;
+    C.msgs = C.msgs.slice(-40);
+    render();
+    rolarChat();
+  }
+}
+function rolarChat() {
+  const l = document.getElementById('ch-lista');
+  const ult = l && l.lastElementChild;
+  if (ult && ult.scrollIntoView) ult.scrollIntoView({ block: 'nearest' });
 }
 
 /* ---------- Rotas ---------- */
@@ -2249,9 +3314,12 @@ function snapshot() {
     fd: S.fdDirty ? S.fd : null,
     sheet: S.sheet,
     pecaFiltro: S.pecaFiltro,
-    lk: { ocasiao: S.lk.ocasiao, desejo: S.lk.desejo, sugestoes: S.lk.sugestoes, manual: S.lk.manual, filtro: S.lk.filtro },
+    lk: { sub: S.lk.sub, ocasiao: S.lk.ocasiao, desejo: S.lk.desejo, sugestoes: S.lk.sugestoes, manual: S.lk.manual, filtro: S.lk.filtro },
+    hoje: S.hoje,
+    mala: { destino: S.mala.destino, dias: S.mala.dias, clima: S.mala.clima, chuva: S.mala.chuva, prev: S.mala.prev, ocasioes: S.mala.ocasioes, livre: S.mala.livre, bagagem: S.mala.bagagem, resultado: S.mala.resultado, abertaId: S.mala.abertaId },
+    chat: { msgs: S.chat.msgs.slice(-40), rascunho: S.chat.rascunho },
     av: {
-      desc: S.av.desc, resultado: S.av.resultado, link: S.av.link, pagina: S.av.pagina,
+      desc: S.av.desc, resultado: S.av.resultado, link: S.av.link, foco: S.av.foco, pagina: S.av.pagina,
       garimpo: S.av.garimpo ? { url: S.av.garimpo.url, total: S.av.garimpo.total, resumo: S.av.garimpo.resumo, escolhas: S.av.garimpo.escolhas, guardados: S.av.garimpo.guardados, pronto: S.av.garimpo.pronto } : null
     },
     abertos: [...S.abertos]
@@ -2267,15 +3335,39 @@ function restaurar(d) {
       id: typeof d.sheet.id === 'string' && d.sheet.id.startsWith('item_') ? d.sheet.id : null,
       status: n.status, nome: str(d.sheet.nome, 80), categoria: CATEGORIAS.includes(d.sheet.categoria) ? d.sheet.categoria : '',
       cores: n.cores, estampa: n.estampa, formalidade: n.formalidade, estacao: n.estacao, observacao: n.observacao, foto: n.foto,
-      link: n.link || ''
+      link: n.link || '', preco: str(d.sheet.preco, 14), recortar: d.sheet.recortar !== false,
+      fotoOriginal: typeof d.sheet.fotoOriginal === 'string' && d.sheet.fotoOriginal.startsWith('data:image/') ? d.sheet.fotoOriginal : '', recorteMsg: ''
     };
   }
   if (d.pecaFiltro && typeof d.pecaFiltro === 'object') {
     S.pecaFiltro.status = d.pecaFiltro.status === 'desejo' ? 'desejo' : 'tenho';
     S.pecaFiltro.cat = CATEGORIAS.includes(d.pecaFiltro.cat) ? d.pecaFiltro.cat : '';
+    S.pecaFiltro.ordem = ['recentes', 'mais', 'menos'].includes(d.pecaFiltro.ordem) ? d.pecaFiltro.ordem : 'recentes';
+  }
+  const normPrev = v => v && typeof v === 'object' && str(v.texto, 200) ? { texto: str(v.texto, 200) } : null;
+  const climaOk = v => CLIMAS.some(c => c[0] === v) ? v : '';
+  const looksSug = v => arr(v).map(l => ({ titulo: str(l && l.titulo, 80) || 'Look', itemIds: arr(l && l.itemIds).filter(x => typeof x === 'string'), porque: str(l && l.porque, 300) }));
+  if (d.hoje && typeof d.hoje === 'object') {
+    const x = d.hoje;
+    Object.assign(S.hoje, { ocasiao: str(x.ocasiao, 40), livre: str(x.livre, 120), clima: climaOk(x.clima), chuva: x.chuva === true, prev: normPrev(x.prev) });
+    if (x.sugestoes && typeof x.sugestoes === 'object') S.hoje.sugestoes = { ocasiao: str(x.sugestoes.ocasiao, 40), looks: looksSug(x.sugestoes.looks) };
+  }
+  if (d.mala && typeof d.mala === 'object') {
+    const x = d.mala;
+    Object.assign(S.mala, {
+      destino: str(x.destino, 80), dias: str(String(x.dias ?? ''), 2) || '5', clima: climaOk(x.clima), chuva: x.chuva === true, prev: normPrev(x.prev),
+      ocasioes: arr(x.ocasioes).map(o => str(o, 40)).filter(Boolean).slice(0, 20), livre: str(x.livre, 120), bagagem: x.bagagem === 'despachada' ? 'despachada' : 'mao',
+      resultado: x.resultado && typeof x.resultado === 'object' ? normMala(x.resultado) : null,
+      abertaId: typeof x.abertaId === 'string' && x.abertaId.startsWith('mala_') ? x.abertaId : ''
+    });
+  }
+  if (d.chat && typeof d.chat === 'object') {
+    S.chat.msgs = arr(d.chat.msgs).map(m => m && typeof m === 'object' && str(m.texto, 4000) ? { papel: m.papel === 'eu' ? 'eu' : 'estilista', texto: str(m.texto, 4000) } : null).filter(Boolean).slice(-40);
+    S.chat.rascunho = str(d.chat.rascunho, 800);
   }
   const lk = d.lk;
   if (lk && typeof lk === 'object') {
+    if (SUB_LOOKS.some(x => x[0] === lk.sub)) S.lk.sub = lk.sub;
     S.lk.ocasiao = str(lk.ocasiao, 40);
     S.lk.desejo = lk.desejo === true;
     S.lk.filtro = str(lk.filtro, 40);
@@ -2300,10 +3392,13 @@ function restaurar(d) {
         cor: str(r.cor, 300), caimento: str(r.caimento, 400),
         combinaCom: arr(r.combinaCom).filter(x => typeof x === 'string'), ressalvas: arr(r.ressalvas).map(s => str(s, 200)).filter(Boolean),
         jaTemParecido: str(r.jaTemParecido, 60),
+        look: normLookCompra(r.look, r.combinaCom, null),
+        itemId: str(r.itemId, 60), lookId: str(r.lookId, 60),
         preco: str(r.preco, 40), link: urlOk(r.link), imagem: urlOk(r.imagem)
       };
     }
     S.av.link = str(d.av.link, 2000);
+    S.av.foco = str(d.av.foco, 120);
     const pg = d.av.pagina;
     if (pg && typeof pg === 'object') {
       S.av.pagina = { url: urlOk(pg.url), titulo: str(pg.titulo, 300), preco: str(pg.preco, 40), marca: str(pg.marca, 120), imagem: urlOk(pg.imagem) };
@@ -2316,7 +3411,7 @@ function restaurar(d) {
         guardados: arr(g.guardados).map(x => urlOk(x)).filter(Boolean),
         escolhas: arr(g.escolhas).slice(0, 5).map(e => e && typeof e === 'object' ? {
           produto: normProdutoLoja(e.produto), nota: nota(e.nota), porque: str(e.porque, 300), tamanho: str(e.tamanho, 120),
-          combinaCom: arr(e.combinaCom).filter(x => typeof x === 'string').slice(0, 8)
+          look: normLookCompra(e.look, e.combinaCom, null), itemId: str(e.itemId, 60), lookId: str(e.lookId, 60)
         } : null).filter(e => e && e.produto.url)
       };
     }

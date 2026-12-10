@@ -7,6 +7,18 @@ O mesmo `index.html` roda em dois lugares:
 - **Dentro do Claude (artifact):** IA e dados pela própria conta Claude. Lá o app não abre sites; a análise de link fica escondida.
 - **Site próprio (GitHub Pages):** IA e leitura de páginas pelo servidor em `server/` (Railway); dados no IndexedDB do navegador ("Salvo só neste navegador").
 
+## Recursos
+
+- **Ficha:** medidas, tamanhos, gostos e análise de estilo com a estação da coloração pessoal (uma das 12) e a paleta.
+- **Peças:** foto com fundo recortado no próprio navegador (canvas, sem biblioteca; liga e desliga na folha), preço opcional, contador de usos e ordenação por uso. Na lista de desejos, o bloco "Valeria ter" junta o que faltou nas sugestões e nas malas.
+- **Looks:** Hoje (look do dia pelo clima e pela ocasião), Sugerir, Mala (mala enxuta com checklist salvo), Diário (últimos 30 dias, custo por uso) e Salvos ("Usei hoje" em looks e peças).
+- **Avaliar:** print ou link; no garimpo e no produto avaliado mostra o look que a peça nova fecha com as suas e salva o look com ela. Campo "O que você procura?" direciona o garimpo.
+- **Estilista:** conversa com a IA sobre o que você tem no armário. A conversa não é salva.
+
+Previsão do tempo (só no site): o navegador consulta direto a Open-Meteo (`geocoding-api.open-meteo.com` e `api.open-meteo.com`, sem chave). Dentro do Claude o clima é escolhido à mão.
+
+Documentos guardados: `profile`, `item_*` (com `preco` opcional), `look_*`, `uso_AAAA-MM-DD` (peças e looks usados no dia), `mala_*` e `lacunas`.
+
 ## Estrutura
 
 ```
