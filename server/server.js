@@ -16,6 +16,7 @@ const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 
 const LIMITE_HORA_IP = num(process.env.LIMITE_HORA_IP, 30);
 const LIMITE_DIA = num(process.env.LIMITE_DIA, 400);
 const LIMITE_PAGINAS_HORA_IP = num(process.env.LIMITE_PAGINAS_HORA_IP, 60);
+const LIMITE_IMAGENS_HORA_IP = num(process.env.LIMITE_IMAGENS_HORA_IP, 600); // o garimpo mede a cor de até 60 fotos por página
 const PERMITIR_LOCAL = process.env.PERMITIR_LOCAL === '1'; // só testes: libera IPs privados e outras portas
 
 const MAX_CORPO = 12 * 1024 * 1024;
@@ -85,6 +86,9 @@ function verificarLimiteIA(ip) {
 }
 function verificarLimitePaginas(ip) {
   if (!contar('pg|' + ip + '|' + horaAtual(), LIMITE_PAGINAS_HORA_IP)) throw new ErroApi(429, 'limite');
+}
+function verificarLimiteImagens(ip) {
+  if (!contar('im|' + ip + '|' + horaAtual(), LIMITE_IMAGENS_HORA_IP)) throw new ErroApi(429, 'limite');
 }
 setInterval(() => {
   const h = String(horaAtual()), d = diaAtual();
@@ -232,6 +236,22 @@ async function baixarImagem(url) {
   const r = await buscaSegura(url, { tipo: 'imagem', max: MAX_IMAGEM });
   if (!r.contentType.startsWith('image/')) throw new ErroApi(415, 'tipo');
   return r;
+}
+
+// CDN da Shopify redimensiona pela query width; em outros hosts a URL fica como veio
+function ehCdnShopify(u) { return u.hostname.toLowerCase() === 'cdn.shopify.com' || u.pathname.includes('/cdn/shop/'); }
+function comLarguraShopify(bruta, largura, soSeFaltar) {
+  let u;
+  try { u = new URL(bruta); } catch { return bruta; }
+  if (!ehCdnShopify(u)) return bruta;
+  if (soSeFaltar && u.searchParams.has('width')) return bruta;
+  u.searchParams.set('width', String(largura));
+  return u.href;
+}
+function larguraValida(v) {
+  if (typeof v !== 'string' || !/^\d{2,4}$/.test(v)) return 0;
+  const n = Number(v);
+  return n >= 64 && n <= 1200 ? n : 0;
 }
 
 /* ---------- HTML: utilidades ---------- */
@@ -513,7 +533,7 @@ function extrair(html, urlFinal) {
     if (hh) { if (!p.imagem) p.imagem = hh.imagem; if (!p.preco) p.preco = hh.preco; if (!p.nome) p.nome = hh.nome; if (!p.cor && hh.cor && !semAcento(p.nome).includes(semAcento(hh.cor))) p.cor = hh.cor; }
   }
   let produtos = dedup([...itensLista, ...heur].filter(p => p.url), p => p.url).slice(0, 48)
-    .map(p => Object.assign(p, { cor: p.cor || '', tamanhos: Array.isArray(p.tamanhos) ? p.tamanhos : [] }));
+    .map(p => Object.assign(p, { cor: p.cor || '', tamanhos: Array.isArray(p.tamanhos) ? p.tamanhos : [], descricao: '', imagens: [], tipoProduto: '' }));
 
   const ogType = (metas['og:type'] || '').toLowerCase();
   let titulo = '', descricao = '', preco = '', marca = '', imagens = [];
@@ -618,6 +638,26 @@ function tamanhosDisponiveis(variantes, op) {
   for (const t of disp) if (!ordem.includes(t)) ordem.push(t);
   return ordem.slice(0, 20);
 }
+// Até 3 fotos da cor, na ordem do produto; a primeira é a principal.
+// Com uma cor só, todas servem. Com várias, segue a partir da foto ligada à cor até a próxima foto ligada a outra cor.
+function fotosDaCor(imagens, ids, variantes, principal, varias, origem) {
+  const semQuery = s => s.split('?')[0];
+  const out = [principal];
+  const add = src => { if (src && src.startsWith('https:') && !out.some(x => semQuery(x) === semQuery(src))) out.push(src); };
+  const lista = imagens.map(x => ({ src: imagemShopify(x, origem), vids: arr(x.variant_ids) }));
+  if (!varias) { for (const x of lista) { if (out.length >= 3) break; add(x.src); } return out.filter(x => x.startsWith('https:')).slice(0, 3); }
+  const todos = new Set(variantes.map(v => v.id));
+  let ini = lista.findIndex(x => x.vids.some(id => ids.has(id)));
+  if (ini < 0) ini = lista.findIndex(x => x.src && semQuery(x.src) === semQuery(principal));
+  if (ini >= 0) {
+    for (let i = ini; i < lista.length && out.length < 3; i++) {
+      const x = lista[i];
+      if (i > ini && x.vids.some(id => todos.has(id) && !ids.has(id))) break;
+      add(x.src);
+    }
+  }
+  return out.filter(x => x.startsWith('https:')).slice(0, 3);
+}
 // Uma entrada por (produto, cor), na ordem da coleção
 function entradasShopify(prod, origem, soDisponiveis) {
   if (!prod || typeof prod !== 'object' || typeof prod.handle !== 'string' || !prod.handle) return [];
@@ -639,6 +679,7 @@ function entradasShopify(prod, origem, soDisponiveis) {
     for (const v of vs) { imagem = imagemShopify(v.featured_image, origem); if (imagem) break; }
     if (!imagem) { const im = imagens.find(x => arr(x.variant_ids).some(id => ids.has(id))); if (im) imagem = imagemShopify(im, origem); }
     if (!imagem) imagem = imagemShopify(imagens[0] || prod.image, origem);
+    const fotos = imagem ? fotosDaCor(imagens, ids, variantes, imagem, varias, origem) : [];
     const comPreco = (disponivel ? vs.filter(v => v.available === true) : vs).map(v => ({ v, p: numeroPreco(v.price) })).filter(x => x.p !== null);
     const menor = comPreco.sort((a, b) => a.p - b.p)[0];
     const de = menor ? numeroPreco(menor.v.compare_at_price) : null;
@@ -647,7 +688,8 @@ function entradasShopify(prod, origem, soDisponiveis) {
       nome: limpar(prod.title || '', 160), cor: limpar(cor, 60),
       url: varias && primeiraDisp && primeiraDisp.id != null ? base + '?variant=' + encodeURIComponent(String(primeiraDisp.id)) : base,
       imagem, preco: menor ? reaisBR(menor.p) : '', precoDe: menor && de !== null && de > menor.p ? reaisBR(de) : '',
-      tamanhos: tamanhosDisponiveis(vs, op), disponivel, marca: limpar(prod.vendor || '', 120)
+      tamanhos: tamanhosDisponiveis(vs, op), disponivel, marca: limpar(prod.vendor || '', 120),
+      descricao: limpar(prod.body_html || '', 500), imagens: fotos, tipoProduto: limpar(prod.product_type || '', 80)
     });
   }
   return out;
@@ -701,7 +743,9 @@ async function produtoShopify(urlLimpa) {
     return {
       cor: limpar(cor, 60),
       cores: op.cor ? op.cor.valores.map(v => limpar(v, 60)).filter(Boolean).slice(0, 30) : [],
-      tamanhos: tamanhosDisponiveis(daCor, op)
+      tamanhos: tamanhosDisponiveis(daCor, op),
+      descricao: limpar(dados.description || '', 1500),
+      imagens: arr(dados.images).map(x => imagemShopify(x, u.origin)).filter(Boolean).slice(0, 6)
     };
   } catch { return null; }
 }
@@ -767,7 +811,7 @@ async function rotaIA(req, res, ip) {
   if (!prompt.trim() || Buffer.byteLength(prompt) > MAX_PROMPT) throw new ErroApi(400, 'entrada');
   const imagens = Array.isArray(c.imagens) ? c.imagens : [];
   const urls = Array.isArray(c.urlsImagem) ? c.urlsImagem : [];
-  if (imagens.length > 6 || urls.length > 8) throw new ErroApi(400, 'entrada');
+  if (imagens.length > 6 || urls.length > 14) throw new ErroApi(400, 'entrada');
   const TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
   const blocos = [];
   let totalImg = 0;
@@ -782,7 +826,7 @@ async function rotaIA(req, res, ip) {
   const baixadas = await Promise.all(urls.map(async u => {
     if (typeof u !== 'string' || u.length > 2000) return null;
     try {
-      const r = await buscaSegura(u, { tipo: 'imagem', max: MAX_IMAGEM });
+      const r = await buscaSegura(comLarguraShopify(u, 900, true), { tipo: 'imagem', max: MAX_IMAGEM });
       const declarado = r.contentType.split(';')[0].trim();
       if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(declarado)) return null;
       const real = tipoPorBytes(r.corpo);
@@ -829,7 +873,11 @@ async function rotaPagina(req, res, ip) {
   dados.fonte = 'html';
   if (extraProduto) {
     const x = await extraProduto;
-    if (x) { dados.cor = x.cor; dados.cores = x.cores; dados.tamanhos = x.tamanhos; }
+    if (x) {
+      dados.cor = x.cor; dados.cores = x.cores; dados.tamanhos = x.tamanhos;
+      if (!dados.descricao && x.descricao) dados.descricao = x.descricao;
+      if (!dados.imagens.length && x.imagens.length) dados.imagens = x.imagens;
+    }
   }
   enviarJson(req, res, 200, dados);
 }
@@ -838,8 +886,9 @@ async function rotaImagem(req, res, ip, u) {
   const alvo = u.searchParams.get('url') || '';
   if (!alvo || alvo.length > 2000) throw new ErroApi(400, 'url_invalida');
   validarUrl(alvo);
-  verificarLimitePaginas(ip);
-  const r = await baixarImagem(alvo);
+  verificarLimiteImagens(ip);
+  const largura = larguraValida(u.searchParams.get('largura'));
+  const r = await baixarImagem(largura ? comLarguraShopify(alvo, largura, false) : alvo);
   const tipo = tipoPorBytes(r.corpo) || r.contentType.split(';')[0].trim();
   res.writeHead(200, Object.assign({
     'Content-Type': tipo, 'Content-Length': r.corpo.length,

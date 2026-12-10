@@ -14,6 +14,7 @@ O mesmo `index.html` roda em dois lugares:
 - **Looks:** Hoje (look do dia pelo clima e pela ocasião), Sugerir, Mala (mala enxuta com checklist salvo), Diário (últimos 30 dias, custo por uso) e Salvos ("Usei hoje" em looks e peças).
 - **Looks com peças de loja (só no site, com catálogo ligado):** em Sugerir, "Completar com lojas" ou "Look inteiro de loja" (`/api/catalogo/looks`); em "Valeria ter", "Ver opções no catálogo" (`/api/catalogo/buscar`). Salvar o look guarda os produtos na lista de desejos com link de afiliado.
 - **Avaliar:** print ou link; no garimpo e no produto avaliado mostra o look que a peça nova fecha com as suas e salva o look com ela. Campo "O que você procura?" direciona o garimpo.
+- **Garimpo em etapas:** corta por orçamento ("Até quanto por peça") e tamanho da ficha, mede a cor real de cada foto (sem IA), faz a triagem por texto só com mais de 12 opções, ranqueia com fotos, lê os detalhes dos finalistas e fecha o veredito com 2 fotos cada; o bloco "Como cheguei aqui" mostra cada corte e o motivo.
 - **Estilista:** conversa com a IA sobre o que você tem no armário. A conversa não é salva.
 
 Previsão do tempo (só no site): o navegador consulta direto a Open-Meteo (`geocoding-api.open-meteo.com` e `api.open-meteo.com`, sem chave). Dentro do Claude o clima é escolhido à mão.
@@ -51,7 +52,8 @@ Local: `cd server && ANTHROPIC_API_KEY=... node server.js` (porta 3000).
 | `MODELO_RAPIDO` | `claude-haiku-5-5` | Modelo da triagem e do preenchimento pela foto. |
 | `LIMITE_HORA_IP` | `30` | Chamadas de IA por IP por hora. |
 | `LIMITE_DIA` | `400` | Chamadas de IA por dia, somando todos. |
-| `LIMITE_PAGINAS_HORA_IP` | `60` | Leituras de página e de imagem por IP por hora. |
+| `LIMITE_PAGINAS_HORA_IP` | `60` | Leituras de página por IP por hora. |
+| `LIMITE_IMAGENS_HORA_IP` | `600` | Imagens por `/api/imagem` por IP por hora (o garimpo mede a cor de até 60 fotos; aceita `largura`, aplicada só na CDN da Shopify). |
 | `PORT` | `3000` | Porta (o Railway define sozinho). |
 | `PERMITIR_LOCAL` | (desligado) | `1` só em testes: libera IPs privados e portas fora de 80/443. Nunca ligar em produção. |
 
