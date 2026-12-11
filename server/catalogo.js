@@ -324,32 +324,42 @@ function compactar(p) {
 export const nomeBase = nome => semAcento(nome).replace(/(\s[-–|/]\s*|\s+tam(anho)?\.?\s*)(pp|p|m|g|gg|xg|xgg|exg|eg|egg|g[1-5]|u|unico|\d{2})$/, '').replace(/[^a-z0-9&]+/g, ' ').trim();
 
 // Linha do feed (objeto por nome de coluna) → produto, ou null se descartado.
-export function normalizar(linha, lojaPadrao = '') {
-  if (!linha || typeof linha !== 'object') return null;
+// diag (opcional): objeto onde diag.motivo recebe o motivo do descarte, para contagem.
+export function normalizar(linha, lojaPadrao = '', diag = null) {
+  const fora = m => { if (diag) diag.motivo = m; return null; };
+  if (!linha || typeof linha !== 'object') return fora('linha_invalida');
   const nome = campo(linha, 'product_name').replace(/\s+/g, ' ');
   const link = campo(linha, 'aw_deep_link');
   const imagem = https(campo(linha, 'merchant_image_url')) || https(campo(linha, 'aw_image_url')) || https(campo(linha, 'large_image'));
   const preco = lerPreco(campo(linha, 'search_price'));
-  if (!nome || !/^https?:\/\//i.test(link) || !imagem || !(preco > 0)) return null;
+  if (!nome) return fora('sem_nome');
+  if (!/^https?:\/\//i.test(link)) return fora('sem_link');
+  if (!imagem) return fora('sem_imagem');
+  if (!(preco > 0)) return fora('sem_preco');
   for (const k of ['stock_status', 'in_stock']) {
     const v = semAcento(campo(linha, k));
-    if (v && RE_FORA_ESTOQUE.test(v)) return null;
+    if (v && RE_FORA_ESTOQUE.test(v)) return fora('estoque:' + k + '=' + v);
   }
   const venda = semAcento(campo(linha, 'is_for_sale'));
-  if (venda && /^(0|no|false|nao)$/.test(venda)) return null;
-  if (/^(used|usado|refurbished)$/.test(semAcento(campo(linha, 'condition')))) return null;
+  if (venda && /^(0|no|false|nao)$/.test(venda)) return fora('nao_a_venda');
+  if (/^(used|usado|refurbished)$/.test(semAcento(campo(linha, 'condition')))) return fora('usado');
 
   const tNome = semAcento(nome);
   const tCat = semAcento([campo(linha, 'merchant_category'), campo(linha, 'category_name'), campo(linha, 'Fashion:category'), campo(linha, 'product_type')].join(' | '));
   const tPublico = semAcento(campo(linha, 'Fashion:suitable_for'));
-  if (RE_INFANTIL_NOME.test(tNome) || RE_INFANTIL_CAT.test(tCat) || RE_INFANTIL_CAT.test(tPublico)) return null;
-  if (RE_FORA_NOME.test(tNome) || RE_FORA_CAT.test(tCat)) return null;
-  if (RE_INTIMO.test(tNome) || RE_INTIMO.test(tCat)) return null;
+  let m;
+  if ((m = RE_INFANTIL_NOME.exec(tNome))) return fora('infantil_nome:' + m[0]);
+  if ((m = RE_INFANTIL_CAT.exec(tCat))) return fora('infantil_cat:' + m[0]);
+  if ((m = RE_INFANTIL_CAT.exec(tPublico))) return fora('infantil_publico:' + m[0]);
+  if ((m = RE_FORA_NOME.exec(tNome))) return fora('fora_nome:' + m[0]);
+  if ((m = RE_FORA_CAT.exec(tCat))) return fora('fora_cat:' + m[0]);
+  if ((m = RE_INTIMO.exec(tNome))) return fora('intimo_nome:' + m[0]);
+  if ((m = RE_INTIMO.exec(tCat))) return fora('intimo_cat:' + m[0]);
 
-  if (/\bconjuntos?\b/.test(tNome)) return null; // conjuntos de 2 peças não entram nos looks
+  if (/\bconjuntos?\b/.test(tNome)) return fora('conjunto'); // conjuntos de 2 peças não entram nos looks
   let categoria = categoriaDoTexto(tNome);
   if (categoria === 'Outros') categoria = categoriaDoTexto(tCat);
-  if (categoria === 'Outros') return null;
+  if (categoria === 'Outros') return fora('sem_categoria');
 
   let genero = generoDe([tPublico, tCat, tNome]);
   if (!genero) genero = RE_FEM_PECA.test(tNome) ? 'feminino' : 'unissex';
@@ -539,6 +549,11 @@ async function baixarLista() {
 
 async function importarFeed(f, acum) {
   const info = { loja: f.loja, feed: f.feed, linhas: 0, aceitos: 0 };
+  const diagLigado = process.env.CATALOGO_DIAGNOSTICO === '1';
+  const diag = { motivo: '' }, motivos = new Map(), exemplos = new Map();
+  const fusao = { total: 0, corIndefinida: 0, imagemDiferente: 0, exemplos: [] };
+  let amostras = 0;
+  const resumo = o => ['product_name', 'merchant_category', 'category_name', 'Fashion:category', 'product_type', 'Fashion:suitable_for', 'colour', 'Fashion:size', 'stock_status', 'in_stock', 'is_for_sale', 'condition', 'search_price'].map(k => k + '=' + String(o[k] == null ? '-' : o[k]).replace(/\s+/g, ' ').slice(0, 80)).join(' | ');
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), TEMPO_FEED);
   try {
@@ -554,15 +569,31 @@ async function importarFeed(f, acum) {
     }
     if (!resp) resp = await abrir(f.url, ctrl);
     if (!resp.ok) { try { resp.body?.cancel().catch(() => {}); } catch {} throw new Error('status ' + resp.status); }
-    await lerCsv(resp, MAX_FEED, o => {
+    const cab = await lerCsv(resp, MAX_FEED, o => {
       info.linhas++;
-      const p = normalizar(o, f.anunciante);
-      if (!p) return;
+      if (diagLigado && amostras < 3) { amostras++; log('diag', f.feed, 'amostra:', resumo(o)); }
+      diag.motivo = '';
+      const p = normalizar(o, f.anunciante, diagLigado ? diag : null);
+      if (!p) {
+        if (diagLigado) {
+          const mot = diag.motivo || '?';
+          motivos.set(mot, (motivos.get(mot) || 0) + 1);
+          let ex = exemplos.get(mot);
+          if (!ex) { ex = []; exemplos.set(mot, ex); }
+          if (ex.length < 4 && Math.random() < 0.05) ex.push(String(o.product_name || '').slice(0, 70) + ' [' + String(o.merchant_category || o.category_name || '').slice(0, 50) + ']');
+        }
+        return;
+      }
       info.aceitos++;
       const chave = p.loja + '|' + nomeBase(p.nome) + '|' + p.cor;
       const j = acum.mapa.get(chave);
       if (j !== undefined) {
         const q = acum.lista[j];
+        if (diagLigado) {
+          fusao.total++;
+          if (p.cor === 'indefinida') fusao.corIndefinida++;
+          if (p.imagem !== q.imagem && p.id !== q.id) { fusao.imagemDiferente++; if (fusao.exemplos.length < 12 && Math.random() < 0.01) fusao.exemplos.push(p.nome.slice(0, 60) + ' | cor=' + p.cor + ' colour=' + String(o.colour || '-').slice(0, 30) + ' | ' + q.id + ' x ' + p.id); }
+        }
         for (const x of p.tamanhos) if (!q.tamanhos.includes(x) && q.tamanhos.length < 30) q.tamanhos.push(copia(x));
         if (p.preco < q.preco) { q.preco = p.preco; q.precoDe = p.precoDe; q.link = copia(p.link); q.imagem = copia(p.imagem); q.id = copia(p.id); }
         return;
@@ -571,6 +602,14 @@ async function importarFeed(f, acum) {
       acum.mapa.set(chave, acum.lista.length);
       acum.lista.push(compactar(p));
     });
+    if (diagLigado) {
+      log('diag', f.feed, 'colunas:', cab.join(','));
+      const ord = [...motivos.entries()].sort((a, b) => b[1] - a[1]);
+      log('diag', f.feed, 'descartes:', ord.slice(0, 60).map(([k, n]) => k + '=' + n).join('; '));
+      for (const [k, n] of ord.slice(0, 25)) log('diag', f.feed, 'exemplos', k, '(' + n + '):', (exemplos.get(k) || []).join(' || '));
+      log('diag', f.feed, 'fusões:', fusao.total, '; cor indefinida:', fusao.corIndefinida, '; id e imagem diferentes:', fusao.imagemDiferente);
+      for (const x of fusao.exemplos) log('diag', f.feed, 'fusão:', x);
+    }
   } catch (e) {
     info.erro = ctrl.signal.aborted ? 'tempo esgotado' : mascarar(e && e.message || 'falha').slice(0, 200);
   } finally { clearTimeout(t); }
