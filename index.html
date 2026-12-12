@@ -314,9 +314,27 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
 
 /* Colagem de look */
 .look{background:var(--cartao);border:1px solid var(--linha);border-radius:var(--raio);padding:12px;margin:0 0 12px}
-.colagem{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:10px}
-.colagem.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.colagem.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* Prancha: uma imagem só, peças dispostas como num corpo (cima, baixo, pés; camadas e acessórios ao lado) */
+.prancha{--n-lado:0;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:6px;padding:8px;margin-bottom:10px;background:var(--fundo-peca);border-radius:var(--raio);overflow:hidden}
+.prancha.so-principal{grid-template-columns:minmax(0,240px);justify-content:center}
+.prancha.pequena{max-width:280px;margin-inline:auto}
+.prancha.pequena.so-principal{grid-template-columns:minmax(0,180px)}
+.prancha-corpo{display:flex;flex-direction:column;justify-content:center;gap:6px;min-width:0;min-height:calc(var(--n-lado) * 64px + (var(--n-lado) - 1) * 6px)}
+.prancha-lado{display:flex;flex-direction:column;gap:6px;min-width:0;contain:size}
+.prancha-slot{position:relative;min-width:0;min-height:0;padding:4px}
+.slot-cima{aspect-ratio:1/1}
+.slot-baixo{aspect-ratio:5/6}
+.slot-pes{aspect-ratio:2/1}
+.slot-inteira{aspect-ratio:3/5}
+.slot-lado{flex:0 1 auto;aspect-ratio:1/1}
+.prancha .ladrilho{aspect-ratio:auto;width:100%;height:100%;background:transparent;border-radius:3px}
+.prancha .ladrilho img{padding:4px;mix-blend-mode:multiply}
+.prancha .ladrilho.sem-foto span{font-size:11px}
+.prancha .ladrilho.sem-foto span.novo{display:inline-block;width:auto;padding:0 5px;border:0;background:var(--fita);color:var(--sobre-fita);font-size:11px}
+.prancha .ladrilho.sem-foto span.loja-selo{background:var(--tinta);color:var(--papel)}
+.prancha-salvar{min-height:36px;margin:-6px 0 4px;padding:0 4px;font-size:14px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .prancha .ladrilho img{mix-blend-mode:normal}}
+:root[data-theme="dark"] .prancha .ladrilho img{mix-blend-mode:normal}
 .ladrilho{position:relative;aspect-ratio:1/1;border-radius:3px;overflow:hidden;background:var(--fundo-peca)}
 .ladrilho img{width:100%;height:100%;object-fit:contain}
 .ladrilho .novo{position:absolute;top:4px;left:4px;z-index:1;padding:0 5px;border-radius:3px;background:var(--fita);color:var(--sobre-fita);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
@@ -1792,18 +1810,166 @@ function ladrilhoAmpliavel(it) {
   if (!d.foto) return ladrilho(it);
   return h('div', { class: 'ladrilho' }, botaoLupa(h('img', { src: d.foto, alt: d.nome, loading: 'lazy' }), { nome: d.nome, local: d.foto, chave: 'peca:' + it.id }));
 }
-function classeColagem(n) { return n <= 2 ? 'n2' : n === 4 || n > 6 ? 'n4' : ''; }
-function colagem(ids) {
-  const its = ids.map(itemPorId).filter(Boolean).slice(0, 8);
-  return h('div', { class: 'colagem ' + classeColagem(its.length) }, its.map(it => ladrilhoAmpliavel(it)));
+/* ---------- Prancha do look (peças dispostas como num corpo) ---------- */
+const GRUPO_PRANCHA = {
+  'Camisetas e polos': 'cima', 'Camisas e blusas': 'cima', 'Malhas e moletons': 'cima',
+  'Calças': 'baixo', 'Bermudas e saias': 'baixo', 'Calçados': 'pes', 'Vestidos e macacões': 'inteira',
+  'Jaquetas e casacos': 'camada', 'Acessórios': 'acessorio', 'Outros': 'outros'
+};
+// Distribui as entradas ({ categoria, el }) nos slots. Sem categoria: primeiro slot vazio da coluna principal.
+function slotsPrancha(entradas) {
+  const es = entradas.filter(e => e && e.el).slice(0, 8);
+  const grupo = e => e.categoria ? (GRUPO_PRANCHA[e.categoria] || 'outros') : 'livre';
+  const m = { cima: null, baixo: null, inteira: null, pes: null };
+  const lado = { camada: [], acessorio: [], outros: [], sobra: [] };
+  const livres = [];
+  const inteira = es.find(e => grupo(e) === 'inteira');
+  if (inteira) m.inteira = inteira;
+  for (const e of es) {
+    const g = grupo(e);
+    if (e === inteira) continue;
+    if (g === 'livre') livres.push(e);
+    else if ((g === 'cima' || g === 'baixo') && !m.inteira && !m[g]) m[g] = e;
+    else if (g === 'pes' && !m.pes) m.pes = e;
+    else if (g === 'camada' || g === 'acessorio' || g === 'outros') lado[g].push(e);
+    else lado.sobra.push(e);
+  }
+  for (const e of livres) {
+    const k = (m.inteira ? ['pes'] : ['cima', 'baixo', 'pes']).find(s => !m[s]);
+    if (k) m[k] = e; else lado.sobra.push(e);
+  }
+  const lateral = [...lado.camada, ...lado.acessorio, ...lado.outros, ...lado.sobra];
+  // Sem parte de cima: a camada (ou a primeira peça lateral) sobe para o slot de cima
+  if (!m.cima && !m.inteira && lateral.length && (lado.camada.length || (!m.baixo && !m.pes))) m.cima = lateral.shift();
+  const principal = [['inteira', m.inteira], ['cima', m.cima], ['baixo', m.baixo], ['pes', m.pes]].filter(x => x[1]);
+  return { principal, lateral };
 }
-// Colagem com um produto novo (ainda não guardado) na frente
+function slotPrancha(tipo, e) {
+  const s = h('div', { class: 'prancha-slot slot-' + tipo }, e.el);
+  const sem = e.el.classList && e.el.classList.contains('sem-foto');
+  const nome = e.el.querySelector && e.el.querySelector(sem ? 'span:not(.novo)' : 'img');
+  s.setAttribute('data-nome', str(nome ? (sem ? nome.textContent : nome.alt) : '', 120));
+  s.setAttribute('data-cor', sem ? e.el.style.backgroundColor : '');
+  return s;
+}
+// opts: { pequena }
+function prancha(entradas, opts) {
+  const { principal, lateral } = slotsPrancha(entradas);
+  const cls = ['prancha', lateral.length ? '' : 'so-principal', opts && opts.pequena ? 'pequena' : ''].filter(Boolean).join(' ');
+  const pr = h('div', { class: cls },
+    h('div', { class: 'prancha-corpo' }, principal.map(([t, e]) => slotPrancha(t, e))),
+    lateral.length ? h('div', { class: 'prancha-lado' }, lateral.map(e => slotPrancha('lado', e))) : null);
+  if (lateral.length) pr.style.setProperty('--n-lado', String(lateral.length));
+  return pr;
+}
+const entradaPeca = it => ({ categoria: it.data.categoria, el: ladrilhoAmpliavel(it) });
+function colagem(ids, opts) {
+  return prancha(ids.map(itemPorId).filter(Boolean).slice(0, 8).map(entradaPeca), opts);
+}
+// Prancha com um produto novo (ainda não guardado)
 function colagemNovo(novo, ids) {
   const its = ids.map(itemPorId).filter(Boolean).slice(0, 7);
   const t = novo.foto
     ? h('div', { class: 'ladrilho' }, botaoLupa(h('img', { src: novo.foto, alt: novo.nome }), { nome: novo.nome, local: novo.foto, remoto: novo.imagem, chave: 'novo:' + (novo.imagem || novo.nome) }), h('span', { class: 'novo' }, 'Novo'))
     : h('div', { class: 'ladrilho sem-foto', style: { backgroundColor: colorOf(novo.hex) } }, h('span', { class: 'novo' }, 'Novo'), h('span', {}, novo.nome));
-  return h('div', { class: 'colagem ' + classeColagem(its.length + 1) }, t, its.map(it => ladrilhoAmpliavel(it)));
+  return prancha([{ categoria: CATEGORIAS.includes(novo.categoria) ? novo.categoria : '', el: t }, ...its.map(entradaPeca)]);
+}
+
+/* ---------- Salvar a prancha como imagem (só no site) ---------- */
+function carregarImgLocal(src) {
+  return new Promise(res => {
+    if (!ehLocal(src)) { res(null); return; }
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => res(null);
+    im.src = src;
+  });
+}
+function retArredondado(ctx, x, y, w, hh, r) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, hh, r); else ctx.rect(x, y, w, hh);
+  ctx.fill();
+}
+async function desenharPrancha(pr) {
+  const LARG = 1080;
+  const caixa = pr.getBoundingClientRect();
+  if (!caixa.width || !caixa.height) throw { code: 'prancha_oculta' };
+  const k = LARG / caixa.width;
+  const cv = document.createElement('canvas');
+  cv.width = LARG;
+  cv.height = Math.round(caixa.height * k);
+  const ctx = cv.getContext('2d');
+  if (!ctx) throw { code: 'sem_canvas' };
+  ctx.fillStyle = '#E8E7E1';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  const fonte = getComputedStyle(document.body).fontFamily || 'sans-serif';
+  for (const s of pr.querySelectorAll('.prancha-slot')) {
+    const r = s.getBoundingClientRect();
+    const x = (r.left - caixa.left) * k, y = (r.top - caixa.top) * k, w = r.width * k, hh = r.height * k;
+    const imgEl = s.querySelector('img');
+    const im = imgEl ? await carregarImgLocal(imgEl.getAttribute('src')) : null;
+    if (im && im.naturalWidth && im.naturalHeight) {
+      const folga = Math.min(w, hh) * 0.04;
+      const esc = Math.min((w - 2 * folga) / im.naturalWidth, (hh - 2 * folga) / im.naturalHeight);
+      const iw = im.naturalWidth * esc, ih = im.naturalHeight * esc;
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(im, x + (w - iw) / 2, y + (hh - ih) / 2, iw, ih);
+      ctx.globalCompositeOperation = 'source-over';
+      continue;
+    }
+    // Sem imagem local: amostra na cor da peça com o nome
+    const m = Math.min(w, hh) * 0.04;
+    ctx.fillStyle = s.getAttribute('data-cor') || CINZA;
+    retArredondado(ctx, x + m, y + m, w - 2 * m, hh - 2 * m, 8);
+    const nome = s.getAttribute('data-nome') || 'Peça';
+    const tam = Math.max(20, Math.round(Math.min(34, w / 9)));
+    const faixa = tam * 1.8;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x + m, y + hh - m - faixa, w - 2 * m, faixa);
+    ctx.fillStyle = '#1B1F2A';
+    ctx.font = '600 ' + tam + 'px ' + fonte;
+    ctx.textBaseline = 'middle';
+    let txt = nome;
+    const max = w - 2 * m - tam;
+    while (txt.length > 1 && ctx.measureText(txt).width > max) txt = txt.slice(0, -1);
+    if (txt !== nome) txt = txt.slice(0, -1) + '…';
+    ctx.fillText(txt, x + m + tam / 2, y + hh - m - faixa / 2);
+  }
+  return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej({ code: 'sem_blob' }), 'image/png'));
+}
+async function salvarImagemPrancha(botao, titulo) {
+  const art = botao.closest('.look, .par') || botao.parentElement;
+  const pr = art && art.querySelector('.prancha');
+  if (!pr) return;
+  botao.disabled = true;
+  try {
+    const blob = await desenharPrancha(pr);
+    const nome = 'look-' + slug(titulo || 'look') + '.png';
+    const file = typeof File === 'function' ? new File([blob], nome, { type: 'image/png' }) : null;
+    if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: titulo || 'Look' }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = h('a', { href: url, download: nome, style: { display: 'none' } });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('Imagem do look salva.');
+  } catch (e) {
+    console.warn(e);
+    toast('Não foi possível gerar a imagem. Tente de novo ou faça um print da tela.');
+  } finally {
+    botao.disabled = false;
+  }
+}
+// Botão abaixo da prancha. Fica de fora dentro do Claude, onde o download não é confiável.
+function botaoSalvarImagem(titulo, id) {
+  if (window.claude) return null;
+  const b = h('button', { type: 'button', class: 'btn btn-texto prancha-salvar', id }, 'Salvar imagem');
+  b.addEventListener('click', () => salvarImagemPrancha(b, titulo));
+  return b;
 }
 
 /* ---------- Lupa (foto ampliada) ---------- */
@@ -2823,6 +2989,7 @@ function secaoHoje() {
       h('h2', { class: 'secao', id: 'hj-res-titulo' }, 'Para hoje'),
       h('div', { class: 'colunas-looks' }, sg.looks.map((lk, i) => h('article', { class: 'look' },
         colagem(lk.itemIds),
+        botaoSalvarImagem(lk.titulo, 'hj-img-' + i),
         h('p', { class: 'look-titulo' }, lk.titulo),
         lk.porque ? h('p', { class: 'porque' }, lk.porque) : null,
         h('div', { class: 'acoes' },
@@ -2905,6 +3072,7 @@ function secaoSugerir() {
     const sg = h('section', { 'aria-labelledby': 'lk-res-titulo' }, h('h2', { class: 'secao', id: 'lk-res-titulo' }, 'Sugestões para ' + L.sugestoes.ocasiao));
     sg.append(h('div', { class: 'colunas-looks' }, L.sugestoes.looks.map((lk, i) => h('article', { class: 'look' },
       colagem(lk.itemIds),
+      botaoSalvarImagem(lk.titulo, 'sg-img-' + i),
       h('p', { class: 'look-titulo' }, lk.titulo),
       lk.porque ? h('p', { class: 'porque' }, lk.porque) : null,
       h('div', { class: 'acoes' },
@@ -3130,9 +3298,10 @@ function botaoGuardarProduto(p, id) {
 }
 function lookLoja(lk, i, R) {
   const meus = lk.pecas.map(itemPorId).filter(Boolean);
-  const tiles = [...lk.produtos.map(p => ladrilhoLoja(p)), ...meus.map(it => ladrilhoAmpliavel(it))].slice(0, 8);
+  const entradas = [...lk.produtos.map(p => ({ categoria: p.categoria, el: ladrilhoLoja(p) })), ...meus.map(entradaPeca)].slice(0, 8);
   return h('article', { class: 'look', id: 'lj-look-' + i },
-    h('div', { class: 'colagem ' + classeColagem(tiles.length) }, tiles),
+    prancha(entradas),
+    botaoSalvarImagem(lk.titulo, 'lj-img-' + i),
     h('p', { class: 'look-titulo' }, lk.titulo),
     lk.porque ? h('p', { class: 'porque' }, lk.porque) : null,
     h('ul', { class: 'prod-loja', 'aria-label': 'Peças de loja' }, lk.produtos.map((p, j) => h('li', {},
@@ -3342,6 +3511,7 @@ function listaLooks() {
     const confirmando = L.confirmar === l.id;
     return h('article', { class: 'look' },
       colagem(d.itemIds),
+      botaoSalvarImagem(d.titulo, 'lk-img-' + l.id),
       temDesejo(d.itemIds) ? h('span', { class: 'selo-desejo' }, 'Com peça da lista de desejos') : null,
       h('p', { class: 'look-titulo' }, d.titulo),
       h('p', { class: 'look-meta' }, [d.ocasiao, d.origem === 'ia' ? 'Sugerido pela IA' : 'Montado à mão'].filter(Boolean).join(' · ')),
@@ -3441,7 +3611,7 @@ function resultadoMala(m) {
         h('span', { class: 'txt' }, it.data.nome, p.motivo ? h('small', {}, p.motivo) : null))))));
   if (m.looks.length) {
     sec.append(h('h3', { class: 'sub' }, 'Looks'),
-      h('div', { class: 'colunas-looks' }, m.looks.map(l => h('article', { class: 'look' }, colagem(l.itemIds), h('p', { class: 'look-titulo' }, l.dia)))));
+      h('div', { class: 'colunas-looks' }, m.looks.map(l => h('article', { class: 'look' }, colagem(l.itemIds, { pequena: true }), h('p', { class: 'look-titulo' }, l.dia)))));
   }
   if (m.faltando.length) sec.append(h('h3', { class: 'sub' }, 'Valeria ter'), h('ul', { class: 'lista' }, m.faltando.map(f => h('li', {}, f))));
   if (m.dicas.length) sec.append(h('h3', { class: 'sub' }, 'Dicas'), h('ul', { class: 'lista' }, m.dicas.map(f => h('li', {}, f))));
@@ -3925,7 +4095,7 @@ async function medirCorFoto(url, signal) {
   const base = desenhar(await paraImagem(blob), 240);
   await esperaLoop();
   const m = medirCorCanvas(base);
-  // Reaproveita o recorte na colagem do look (foto pequena; para guardar, recorteDe baixa a inteira)
+  // Reaproveita o recorte na prancha do look (foto pequena; para guardar, recorteDe baixa a inteira)
   const ant = S.recortes.get(url);
   if (!ant || ant.estado !== 'ok') {
     const foto = m.recorte.recortou ? codificarRecorte(m.recorte.canvas) : '';
@@ -4426,7 +4596,7 @@ function normRastro(r) {
     } : null
   };
 }
-// Look com o produto novo: espera o recorte ficar pronto (no site) e então mostra a colagem
+// Look com o produto novo: espera o recorte ficar pronto (no site) e então mostra a prancha
 function blocoLookNovo(novo, look, pre, salvo, aoSalvar) {
   if (!look || !look.itemIds.some(itemPorId)) return null;
   const rc = novo.imagem && ia.modo === 'servidor' ? S.recortes.get(novo.imagem) : null;
@@ -4435,7 +4605,7 @@ function blocoLookNovo(novo, look, pre, salvo, aoSalvar) {
   return h('div', { class: 'par' }, h('b', {}, 'Look com esta peça'),
     pendente
       ? h('p', { class: 'ajuda', id: pre + '-look-pendente' }, 'Montando o look…')
-      : h('div', { id: pre + '-look' }, colagemNovo({ foto, nome: novo.nome, hex: novo.hex, imagem: novo.imagem }, look.itemIds), look.titulo ? h('p', { class: 'look-titulo' }, look.titulo) : null),
+      : h('div', { id: pre + '-look' }, colagemNovo({ foto, nome: novo.nome, hex: novo.hex, imagem: novo.imagem, categoria: novo.categoria }, look.itemIds), look.titulo ? h('p', { class: 'look-titulo' }, look.titulo) : null),
     h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'btn', id: pre + '-salvar-look', disabled: salvo || S.av.guardando, onclick: act(aoSalvar) }, salvo ? 'Look salvo' : 'Salvar look com esta peça')));
 }
 // Cria (ou reutiliza) o item da lista de desejos para um produto avaliado nesta sessão
@@ -4551,7 +4721,7 @@ function resultadoAvaliacao(r) {
   if (r.ressalvas.length) sec.append(h('h3', { class: 'sub' }, 'Ressalvas'), h('ul', { class: 'lista' }, r.ressalvas.map(s => h('li', {}, s))));
   if (r.look && r.look.itemIds.length) {
     if (r.imagem) garantirRecortes([r.imagem]);
-    const bl = blocoLookNovo({ imagem: r.imagem, nome: r.nome || 'Produto', hex: r.cores[0] && r.cores[0].hex }, r.look, 'av', !!(r.lookId && S.looks.some(l => l.id === r.lookId)), () => salvarLookCompra(r, dadosResultado(r)));
+    const bl = blocoLookNovo({ imagem: r.imagem, nome: r.nome || 'Produto', hex: r.cores[0] && r.cores[0].hex, categoria: r.categoria }, r.look, 'av', !!(r.lookId && S.looks.some(l => l.id === r.lookId)), () => salvarLookCompra(r, dadosResultado(r)));
     if (bl) sec.append(bl);
   }
   sec.append(h('div', { class: 'acoes' },
