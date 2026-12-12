@@ -436,6 +436,35 @@ dialog.folha::backdrop{background:var(--veu)}
 .folha-rodape{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-top:1px solid var(--linha);position:sticky;bottom:0;background:var(--cartao)}
 .folha-rodape .espaco{flex:1}
 .confirma{width:100%;margin:0 0 4px;font-weight:500}
+/* Lupa: foto ampliada */
+.lupa-gatilho{
+  display:block;position:relative;width:100%;height:100%;margin:0;padding:0;
+  background:transparent;border:0;border-radius:0;cursor:zoom-in;-webkit-tap-highlight-color:transparent;
+}
+.lupa-gatilho img{width:100%;height:100%;object-fit:contain}
+.lupa-gatilho:focus-visible{outline-offset:-3px}
+.ladrilho .novo{pointer-events:none}
+.lupa-sinal{
+  position:absolute;right:3px;bottom:3px;width:18px;height:18px;border-radius:50%;
+  background:var(--cartao);border:1px solid var(--linha);opacity:.9;pointer-events:none;
+}
+.lupa-sinal::before{content:"";position:absolute;left:3px;top:3px;width:7px;height:7px;border:1.5px solid var(--tinta);border-radius:50%}
+.lupa-sinal::after{content:"";position:absolute;left:10px;top:10px;width:4px;height:1.5px;background:var(--tinta);transform:rotate(45deg);transform-origin:0 50%}
+dialog.lupa{
+  width:min(760px,calc(100% - 24px));height:calc(100vh - 24px);height:calc(100dvh - 24px);
+  max-width:none;max-height:none;margin:auto;padding:0;overflow:hidden;
+  background:var(--cartao);color:var(--tinta);border:1px solid var(--linha);border-radius:6px;
+}
+dialog.lupa[open]{display:flex;flex-direction:column}
+dialog.lupa::backdrop{background:var(--veu)}
+.lupa-topo{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--linha);flex-shrink:0}
+.lupa-topo h2{flex:1;min-width:0;margin:0;font-size:16px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.lupa-topo .btn{flex-shrink:0}
+.lupa-area{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--fundo-peca)}
+.lupa-area img{width:100%;height:100%;max-width:none;object-fit:contain}
+.lupa-area.perto img{width:200%;height:200%}
+.lupa-area .lupa-falhou{margin:0;padding:24px 16px;color:var(--tinta-2)}
+.lupa-rodape{display:flex;gap:8px;align-items:center;padding:8px 16px;border-top:1px solid var(--linha);flex-shrink:0}
 .foto-edicao{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
 .foto-edicao img{width:132px;height:132px;object-fit:contain;border-radius:4px;border:1px solid var(--linha);background:var(--fundo-peca)}
 .foto-edicao img.xadrez,.xadrez{background-color:var(--cartao);background-image:conic-gradient(var(--xadrez) 25%,transparent 0 50%,var(--xadrez) 0 75%,transparent 0);background-size:16px 16px}
@@ -516,6 +545,7 @@ dialog.folha::backdrop{background:var(--veu)}
 </nav>
 <div id="aviso-vivo" class="toast" role="status" aria-live="polite"></div>
 <dialog id="folha" class="folha" aria-labelledby="folha-titulo"></dialog>
+<dialog id="lupa" class="lupa" aria-labelledby="lupa-titulo"></dialog>
 
 <script>
 'use strict';
@@ -1674,18 +1704,104 @@ function ladrilho(it) {
   if (d.foto) return h('div', { class: 'ladrilho' }, h('img', { src: d.foto, alt: d.nome, loading: 'lazy' }));
   return h('div', { class: 'ladrilho sem-foto', style: { backgroundColor: colorOf(d.cores[0] && d.cores[0].hex) } }, h('span', {}, d.nome));
 }
+// Ladrilho de peça da pessoa que amplia a foto ao tocar (fora de botões e rótulos de seleção)
+function ladrilhoAmpliavel(it) {
+  const d = it.data;
+  if (!d.foto) return ladrilho(it);
+  return h('div', { class: 'ladrilho' }, botaoLupa(h('img', { src: d.foto, alt: d.nome, loading: 'lazy' }), { nome: d.nome, local: d.foto, chave: 'peca:' + it.id }));
+}
 function classeColagem(n) { return n <= 2 ? 'n2' : n === 4 || n > 6 ? 'n4' : ''; }
 function colagem(ids) {
   const its = ids.map(itemPorId).filter(Boolean).slice(0, 8);
-  return h('div', { class: 'colagem ' + classeColagem(its.length) }, its.map(ladrilho));
+  return h('div', { class: 'colagem ' + classeColagem(its.length) }, its.map(it => ladrilhoAmpliavel(it)));
 }
 // Colagem com um produto novo (ainda não guardado) na frente
 function colagemNovo(novo, ids) {
   const its = ids.map(itemPorId).filter(Boolean).slice(0, 7);
   const t = novo.foto
-    ? h('div', { class: 'ladrilho' }, h('img', { src: novo.foto, alt: novo.nome }), h('span', { class: 'novo' }, 'Novo'))
+    ? h('div', { class: 'ladrilho' }, botaoLupa(h('img', { src: novo.foto, alt: novo.nome }), { nome: novo.nome, local: novo.foto, remoto: novo.imagem, chave: 'novo:' + (novo.imagem || novo.nome) }), h('span', { class: 'novo' }, 'Novo'))
     : h('div', { class: 'ladrilho sem-foto', style: { backgroundColor: colorOf(novo.hex) } }, h('span', { class: 'novo' }, 'Novo'), h('span', {}, novo.nome));
-  return h('div', { class: 'colagem ' + classeColagem(its.length + 1) }, t, its.map(ladrilho));
+  return h('div', { class: 'colagem ' + classeColagem(its.length + 1) }, t, its.map(it => ladrilhoAmpliavel(it)));
+}
+
+/* ---------- Lupa (foto ampliada) ---------- */
+const ehLocal = u => typeof u === 'string' && /^(data:image\/|blob:)/i.test(u);
+const lupaRemotaOk = () => ia.modo === 'servidor' && !window.claude;
+// Envolve a foto num botão que abre a lupa. dados: { nome, local (data URL), remoto (URL da loja), chave }
+function botaoLupa(img, dados) {
+  const nome = str(dados.nome, 300) || 'Peça';
+  const b = h('button', { type: 'button', class: 'lupa-gatilho', 'aria-label': 'Ampliar foto: ' + nome, 'data-lupa': dados.chave || '' },
+    img, h('span', { class: 'lupa-sinal', 'aria-hidden': 'true' }));
+  b.addEventListener('click', () => abrirLupa(b, Object.assign({}, dados, { nome })));
+  return b;
+}
+const LUPA = { gatilho: null, chave: '' };
+function abrirLupa(gatilho, dados) {
+  const dlg = $('#lupa');
+  const remoto = lupaRemotaOk() && ehHttp(dados.remoto) ? dados.remoto : '';
+  let local = ehLocal(dados.local) ? dados.local : '';
+  if (!local && dados.remoto) { const rc = recorteOk({ imagem: dados.remoto }); if (ehLocal(rc)) local = rc; }
+  LUPA.gatilho = gatilho;
+  LUPA.chave = dados.chave || '';
+  const area = h('div', { class: 'lupa-area', id: 'lupa-area' });
+  const falhou = () => area.replaceChildren(h('p', { class: 'lupa-falhou', id: 'lupa-falhou', role: 'status' }, 'A foto não abriu. Use Abrir na loja para ver.'));
+  const zoom = h('button', { type: 'button', class: 'btn', id: 'lupa-zoom', 'aria-controls': 'lupa-area' }, 'Aproximar');
+  if (remoto || local) {
+    const img = h('img', { id: 'lupa-img', alt: dados.nome });
+    if (remoto) {
+      img.setAttribute('referrerpolicy', 'no-referrer');
+      img.addEventListener('error', () => {
+        if (local && img.getAttribute('src') !== local) { img.removeAttribute('referrerpolicy'); img.src = local; }
+        else falhou();
+      });
+      img.src = remoto;
+    } else {
+      img.addEventListener('error', falhou);
+      img.src = local;
+    }
+    area.append(img);
+  } else falhou();
+  zoom.addEventListener('click', () => {
+    const perto = !area.classList.contains('perto');
+    area.classList.toggle('perto', perto);
+    zoom.textContent = perto ? 'Afastar' : 'Aproximar';
+    if (perto) {
+      area.scrollLeft = (area.scrollWidth - area.clientWidth) / 2;
+      area.scrollTop = (area.scrollHeight - area.clientHeight) / 2;
+    } else { area.scrollLeft = 0; area.scrollTop = 0; }
+  });
+  dlg.replaceChildren(
+    h('div', { class: 'lupa-topo' },
+      h('h2', { id: 'lupa-titulo' }, dados.nome),
+      h('button', { type: 'button', class: 'btn', id: 'lupa-fechar', onclick: () => fecharLupa() }, 'Fechar')),
+    area,
+    h('div', { class: 'lupa-rodape' }, zoom));
+  if (!dlg.open) {
+    try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+  }
+  const f = document.getElementById('lupa-fechar'); if (f) f.focus();
+}
+function fecharLupa() {
+  const dlg = $('#lupa');
+  if (dlg.open) { try { dlg.close(); } catch (e) { dlg.removeAttribute('open'); } }
+  limparLupa();
+}
+// Chamada ao fechar (botão, Esc, toque fora). Sem efeito se a lupa estiver aberta de novo.
+function limparLupa() {
+  const dlg = $('#lupa');
+  if (dlg.open) return;
+  dlg.replaceChildren();
+  let alvo = LUPA.gatilho;
+  // O conteúdo atrás pode ter sido refeito: procura o botão equivalente
+  if ((!alvo || !alvo.isConnected) && LUPA.chave) alvo = document.querySelector('.lupa-gatilho[data-lupa="' + CSS.escape(LUPA.chave) + '"]');
+  LUPA.gatilho = null; LUPA.chave = '';
+  if (alvo && alvo.isConnected) alvo.focus({ preventScroll: true });
+}
+function cliqueForaLupa(e) {
+  const dlg = $('#lupa');
+  if (e.target !== dlg) return;
+  const r = dlg.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) fecharLupa();
 }
 const temDesejo = ids => ids.some(id => { const it = itemPorId(id); return it && it.data.status === 'desejo'; });
 
@@ -2742,7 +2858,7 @@ function recorteOk(p) {
 function ladrilhoLoja(p) {
   const foto = recorteOk(p);
   const selo = h('span', { class: 'novo loja-selo' }, 'Loja');
-  if (foto) return h('div', { class: 'ladrilho' }, h('img', { src: foto, alt: p.nome }), selo);
+  if (foto) return h('div', { class: 'ladrilho' }, botaoLupa(h('img', { src: foto, alt: p.nome }), { nome: p.nome, local: foto, remoto: p.imagem, chave: 'loja:' + (p.imagem || p.nome) }), selo);
   return h('div', { class: 'ladrilho sem-foto', style: { backgroundColor: colorOf(p.corHex) } }, selo, h('span', {}, p.nome));
 }
 function linkAfiliado(url, id) {
@@ -2762,7 +2878,7 @@ function botaoGuardarProduto(p, id) {
 }
 function lookLoja(lk, i, R) {
   const meus = lk.pecas.map(itemPorId).filter(Boolean);
-  const tiles = [...lk.produtos.map(ladrilhoLoja), ...meus.map(ladrilho)].slice(0, 8);
+  const tiles = [...lk.produtos.map(p => ladrilhoLoja(p)), ...meus.map(it => ladrilhoAmpliavel(it))].slice(0, 8);
   return h('article', { class: 'look', id: 'lj-look-' + i },
     h('div', { class: 'colagem ' + classeColagem(tiles.length) }, tiles),
     h('p', { class: 'look-titulo' }, lk.titulo),
@@ -2882,7 +2998,7 @@ function cartaoCatalogo(p, pre) {
   const foto = recorteOk(p);
   return h('article', { class: 'achado', id: pre },
     h('div', { class: 'loja' },
-      h('div', { class: 'loja-foto', style: foto ? null : { backgroundColor: colorOf(p.corHex) } }, foto ? h('img', { src: foto, alt: p.nome }) : null),
+      h('div', { class: 'loja-foto', style: foto ? null : { backgroundColor: colorOf(p.corHex) } }, foto ? botaoLupa(h('img', { src: foto, alt: p.nome }), { nome: p.nome, local: foto, remoto: p.imagem, chave: 'loja:' + (p.imagem || p.nome) }) : null),
       h('div', { class: 'loja-dados' },
         h('p', { class: 'loja-nome' }, p.nome),
         p.loja ? h('p', { class: 'loja-meta' }, p.loja) : null,
@@ -3904,7 +4020,14 @@ async function garimpar(p, url, signal, etapa, opc) {
 }
 function imgLoja(src, alt) {
   if (!ehHttp(src)) return null;
-  return h('img', { src, alt: alt || '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: e => { e.target.style.display = 'none'; } });
+  return h('img', { src, alt: alt || '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: e => { const b = e.target.closest('.lupa-gatilho'); (b || e.target).style.display = 'none'; } });
+}
+// Foto remota de produto que amplia ao tocar. No artifact só amplia se houver recorte local.
+function fotoLojaAmpliavel(src, alt, nome) {
+  const img = imgLoja(src, alt);
+  if (!img) return null;
+  if (!lupaRemotaOk() && !recorteOk({ imagem: src })) return img;
+  return botaoLupa(img, { nome, remoto: src, chave: 'loja:' + src });
 }
 function linkLoja(url, id) {
   if (!ehHttps(url)) return null;
@@ -3914,7 +4037,7 @@ function cartaoLoja(p) {
   const outras = arr(p.cores).filter(c => slug(c) !== slug(p.cor || ''));
   return h('section', { class: 'bloco cartao-loja', id: 'av-loja', 'aria-label': 'Produto da loja' },
     h('div', { class: 'loja' },
-      h('div', { class: 'loja-foto' }, imgLoja(p.imagem, p.titulo)),
+      h('div', { class: 'loja-foto' }, fotoLojaAmpliavel(p.imagem, p.titulo, nomeComCor(p.titulo, p.cor) || 'Produto')),
       h('div', { class: 'loja-dados' },
         h('p', { class: 'loja-nome' }, nomeComCor(p.titulo, p.cor) || 'Produto'),
         p.marca ? h('p', { class: 'loja-meta' }, p.marca) : null,
@@ -4056,7 +4179,7 @@ function blocoLookNovo(novo, look, pre, salvo, aoSalvar) {
   return h('div', { class: 'par' }, h('b', {}, 'Look com esta peça'),
     pendente
       ? h('p', { class: 'ajuda', id: pre + '-look-pendente' }, 'Montando o look…')
-      : h('div', { id: pre + '-look' }, colagemNovo({ foto, nome: novo.nome, hex: novo.hex }, look.itemIds), look.titulo ? h('p', { class: 'look-titulo' }, look.titulo) : null),
+      : h('div', { id: pre + '-look' }, colagemNovo({ foto, nome: novo.nome, hex: novo.hex, imagem: novo.imagem }, look.itemIds), look.titulo ? h('p', { class: 'look-titulo' }, look.titulo) : null),
     h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'btn', id: pre + '-salvar-look', disabled: salvo || S.av.guardando, onclick: act(aoSalvar) }, salvo ? 'Look salvo' : 'Salvar look com esta peça')));
 }
 // Cria (ou reutiliza) o item da lista de desejos para um produto avaliado nesta sessão
@@ -4117,7 +4240,7 @@ function cartaoAchado(e, i, g) {
   const parecida = e.jaTemParecido ? itemPorId(e.jaTemParecido) : null;
   return h('article', { class: 'achado' },
     h('div', { class: 'loja' },
-      h('div', { class: 'loja-foto' }, imgLoja(p.imagem, p.nome)),
+      h('div', { class: 'loja-foto' }, fotoLojaAmpliavel(p.imagem, p.nome, nomeComCor(p.nome, p.cor) || 'Produto')),
       h('div', { class: 'loja-dados' },
         h('p', { class: 'loja-nome' }, (i + 1) + '. ' + (nomeComCor(p.nome, p.cor) || 'Produto')),
         linhaCorMedida(p, 'gp-cor-' + i),
@@ -4167,7 +4290,7 @@ function resultadoAvaliacao(r) {
   }
   const comb = r.combinaCom.map(itemPorId).filter(Boolean);
   if (comb.length) sec.append(h('h3', { class: 'sub' }, 'Combina com o que você tem'),
-    h('div', { class: 'combina' }, comb.map(it => h('figure', {}, ladrilho(it), h('figcaption', {}, it.data.nome)))));
+    h('div', { class: 'combina' }, comb.map(it => h('figure', {}, ladrilhoAmpliavel(it), h('figcaption', {}, it.data.nome)))));
   if (r.ressalvas.length) sec.append(h('h3', { class: 'sub' }, 'Ressalvas'), h('ul', { class: 'lista' }, r.ressalvas.map(s => h('li', {}, s))));
   if (r.look && r.look.itemIds.length) {
     if (r.imagem) garantirRecortes([r.imagem]);
@@ -4454,6 +4577,9 @@ function ligarInterface() {
     selo.setAttribute('aria-expanded', abrirInfo ? 'true' : 'false');
   });
   $('#folha').addEventListener('close', limparFolha);
+  const lupa = $('#lupa');
+  lupa.addEventListener('close', limparLupa);
+  lupa.addEventListener('click', cliqueForaLupa);
 }
 function start(dados) {
   restaurar(dados || {});
