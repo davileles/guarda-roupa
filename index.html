@@ -741,7 +741,7 @@ const S = {
   usos: [], malas: [], lacunas: [], retornos: [],
   ret: { rascunhos: new Map(), erros: new Map(), salvando: '', confirmarTodos: false },
   sheet: null, sheetFile: null, confirmarPeca: false,
-  lk: { sub: 'hoje', ocasiao: '', desejo: false, sugestoes: null, manual: { aberto: false, titulo: '', ocasiao: '', ids: [] }, filtro: '', confirmar: '', fonte: 'meu', precoMax: '', loja: null },
+  lk: { sub: 'hoje', ocasiao: '', desejo: false, sugestoes: null, manual: { aberto: false, titulo: '', ocasiao: '', ids: [] }, filtro: '', confirmar: '', fonte: 'meu', precoMax: '', livre: '', loja: null },
   lacCat: null, lojaGuardando: false,
   hoje: { ocasiao: '', livre: '', clima: '', chuva: false, prev: null, sugestoes: null },
   mala: { destino: '', dias: '5', clima: '', chuva: false, prev: null, ocasioes: [], livre: '', bagagem: 'mao', resultado: null, abertaId: '', confirmar: '' },
@@ -2914,22 +2914,24 @@ function blocoClima(o, pre, comBusca) {
 function numeros(v) { return arr(v).map(Number).filter(Number.isFinite); }
 async function buscarTempo(alvo) {
   if (!ia.aceitaLinks || S.tempo.carregando) return;
-  const o = alvo === 'hj' ? S.hoje : S.mala;
-  const nome = str(alvo === 'hj' ? S.fd.cidade : S.mala.destino, 80);
-  if (!nome) { S.tempo.erro[alvo] = alvo === 'hj' ? 'Escreva sua cidade.' : 'Escreva o destino.'; render(); return; }
+  // 'hj' (Hoje) e 'lk' (Sugerir) usam o mesmo estado e a cidade do perfil; 'ml' é a mala
+  const comoHoje = alvo === 'hj' || alvo === 'lk';
+  const o = comoHoje ? S.hoje : S.mala;
+  const nome = str(comoHoje ? S.fd.cidade : S.mala.destino, 80);
+  if (!nome) { S.tempo.erro[alvo] = comoHoje ? 'Escreva sua cidade.' : 'Escreva o destino.'; render(); return; }
   delete S.tempo.erro[alvo];
   S.tempo.carregando = alvo;
   render();
   try {
-    if (alvo === 'hj' && S.fd.cidade !== nome) S.fd.cidade = nome;
-    if (alvo === 'hj' && !S.fdDirty) {
+    if (comoHoje && S.fd.cidade !== nome) S.fd.cidade = nome;
+    if (comoHoje && !S.fdDirty) {
       try { await store.put('profile', perfilParaSalvar(S.fd)); S.temPerfil = true; } catch (e) { console.error(e); }
     }
     const geo = await apiFetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(nome) + '&count=1&language=pt', { method: 'GET' }, { ms: 10000 });
     const g = arr(geo.results)[0];
     const lat = Number(g && g.latitude), lon = Number(g && g.longitude);
     if (!g || !Number.isFinite(lat) || !Number.isFinite(lon)) { S.tempo.erro[alvo] = 'Não achei esse lugar. Confira o nome ou escolha o clima abaixo.'; return; }
-    const dias = alvo === 'hj' ? 1 : Math.min(16, Math.max(1, Math.round(Number(S.mala.dias)) || 1));
+    const dias = comoHoje ? 1 : Math.min(16, Math.max(1, Math.round(Number(S.mala.dias)) || 1));
     const f = await apiFetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(4) + '&longitude=' + lon.toFixed(4) +
       '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=' + dias, { method: 'GET' }, { ms: 10000 });
     const d = f && f.daily || {};
@@ -2939,13 +2941,14 @@ async function buscarTempo(alvo) {
     const pct = chuvas.length ? Math.round(Math.max(...chuvas)) : 0;
     const diasChuva = chuvas.filter(x => x >= 50).length;
     const lugar = str(g.name, 60) || nome;
-    const texto = alvo === 'hj'
+    const texto = comoHoje
       ? lugar + ': ' + min + ' a ' + max + ' °C, ' + pct + '% de chance de chuva'
       : lugar + ': ' + min + ' a ' + max + ' °C nos próximos ' + dias + (dias === 1 ? ' dia' : ' dias') + ', ' + (diasChuva === 1 ? '1 dia com chuva provável' : diasChuva + ' dias com chuva provável');
     o.prev = { texto, min, max, chuva: pct, diasChuva };
     const media = (min + max) / 2;
     o.clima = media >= 24 ? 'quente' : media <= 16 ? 'frio' : 'ameno';
-    o.chuva = alvo === 'hj' ? pct >= 50 : diasChuva > 0;
+    o.chuva = comoHoje ? pct >= 50 : diasChuva > 0;
+    if (comoHoje) { delete S.tempo.erro.hj; delete S.tempo.erro.lk; }
   } catch (e) {
     S.tempo.erro[alvo] = 'Não deu para ver o tempo agora. Escolha o clima abaixo.';
   } finally {
@@ -2956,6 +2959,15 @@ async function buscarTempo(alvo) {
 function botaoTempo(alvo, rotulo) {
   const carregando = S.tempo.carregando === alvo;
   return h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'btn', id: alvo + '-tempo', disabled: !!S.tempo.carregando, onclick: act(() => buscarTempo(alvo)) }, carregando ? 'Vendo o tempo…' : rotulo));
+}
+// Clima em Sugerir: mesmo estado de Hoje (S.hoje e a cidade do perfil)
+function climaSugerir() {
+  const busca = ia.aceitaLinks ? h('div', {},
+    h('div', { class: 'campos' }, campoTexto('lk-cidade', 'Sua cidade', S.fd, 'cidade', { cheio: true, max: 80, ph: 'ex.: São Paulo' })),
+    botaoTempo('lk', 'Ver o tempo de hoje')) : null;
+  const out = blocoClima(S.hoje, 'lk', busca);
+  out.push(h('p', { class: 'ajuda', id: 'lk-clima-ajuda' }, 'Opcional. Vale também para Hoje.'));
+  return out;
 }
 function chipsOcasiao(pre, selecionada, aoClicar) {
   return h('div', { class: 'chips', role: 'group', 'aria-labelledby': pre + '-oc-rotulo' }, ocasioesDisponiveis().map(oc => h('button', {
@@ -3054,6 +3066,8 @@ function secaoSugerir() {
         type: 'button', class: 'chip', id: 'lk-chip-' + slug(oc), 'aria-pressed': L.ocasiao === oc ? 'true' : 'false',
         onclick: () => { L.ocasiao = oc; render(); }
       }, oc))),
+      h('div', { class: 'campos' }, campoTexto('lk-livre', 'Algum detalhe?', L, 'livre', { cheio: true, max: 120, ph: 'ex.: casamento à tarde ao ar livre' })),
+      ...climaSugerir(),
       h('label', { class: 'check', for: 'lk-desejo' },
         h('input', { type: 'checkbox', id: 'lk-desejo', name: 'lk-desejo', checked: L.desejo, onchange: e => { L.desejo = e.target.checked; render(); } }),
         'Incluir peças da lista de desejos'));
@@ -3101,7 +3115,9 @@ async function sugerirLooks() {
     estampa: i.data.estampa, formalidade: i.data.formalidade, estacao: i.data.estacao, status: i.data.status
   }));
   const perfil = perfilLooks();
-  const prompt = `Você é um consultor de estilo. Monte de 3 a 5 looks para a ocasião: ${ocasiao}. Use SOMENTE peças desta lista, pelos ids: ${JSON.stringify(lista)}. Perfil da pessoa: ${JSON.stringify(perfil)}.${txtRetornos()} Cada look precisa fazer sentido completo com o que existe (parte de cima, parte de baixo ou peça única, e calçado se houver na lista); não repita o mesmo conjunto. Se faltar um tipo de peça para fechar bons looks, diga em 'faltando'. Responda APENAS com JSON: {"looks":[{"titulo":"","itemIds":[""],"porque":"1 frase"}],"faltando":["peça que valeria ter"]}.`;
+  const clima = climaDeHoje(), det = str(L.livre, 120);
+  const extra = (det ? ` Detalhe da ocasião: ${JSON.stringify(det)}.` : '') + (clima ? ` Clima: ${clima}. Os looks precisam ser adequados a esse clima.` : '');
+  const prompt = `Você é um consultor de estilo. Monte de 3 a 5 looks para a ocasião: ${ocasiao}.${extra} Use SOMENTE peças desta lista, pelos ids: ${JSON.stringify(lista)}. Perfil da pessoa: ${JSON.stringify(perfil)}.${txtRetornos()} Cada look precisa fazer sentido completo com o que existe (parte de cima, parte de baixo ou peça única, e calçado se houver na lista); não repita o mesmo conjunto. Se faltar um tipo de peça para fechar bons looks, diga em 'faltando'. Responda APENAS com JSON: {"looks":[{"titulo":"","itemIds":[""],"porque":"1 frase"}],"faltando":["peça que valeria ter"]}.`;
   const r = await chamarIA('looks', prompt, { semCache: true, nivel: 'padrao' });
   if (!r) return;
   const validos = new Set(pool.map(i => i.id));
@@ -3155,8 +3171,7 @@ function formLoja(sec, fonte) {
       onclick: () => { L.ocasiao = oc; render(); }
     }, oc))),
     h('div', { class: 'campos' }, campoTexto('lk-preco-max', 'Preço máximo por peça (R$)', L, 'precoMax', { max: 12, inputmode: 'decimal', ph: 'ex.: 200', ajuda: 'Opcional.' })));
-  const clima = climaDeHoje();
-  if (clima) sec.append(h('p', { class: 'ajuda', id: 'lj-clima' }, 'Clima escolhido em Hoje: ' + clima + '.'));
+  sec.append(...climaSugerir());
   const n = poolTenho().length;
   if (fonte === 'completar' && n < 2) {
     sec.append(h('p', { class: 'ajuda', id: 'lj-poucas' }, 'Para completar com lojas, cadastre pelo menos 2 peças que você tem. Agora há ' + n + '.'),
@@ -4848,7 +4863,7 @@ function snapshot() {
     pecaFiltro: S.pecaFiltro,
     lk: {
       sub: S.lk.sub, ocasiao: S.lk.ocasiao, desejo: S.lk.desejo, sugestoes: S.lk.sugestoes, manual: S.lk.manual, filtro: S.lk.filtro,
-      fonte: S.lk.fonte, precoMax: S.lk.precoMax,
+      fonte: S.lk.fonte, precoMax: S.lk.precoMax, livre: S.lk.livre,
       loja: S.lk.loja ? { modo: S.lk.loja.modo, ocasiao: S.lk.loja.ocasiao, aviso: S.lk.loja.aviso, vazio: S.lk.loja.vazio, looks: S.lk.loja.looks } : null
     },
     hoje: S.hoje,
@@ -4924,6 +4939,7 @@ function restaurar(d) {
     }
     S.lk.fonte = FONTES.some(f => f[0] === lk.fonte) ? lk.fonte : 'meu';
     S.lk.precoMax = str(lk.precoMax, 12);
+    S.lk.livre = str(lk.livre, 120);
     const lj = lk.loja;
     if (lj && typeof lj === 'object' && (lj.modo === 'completar' || lj.modo === 'inteiro')) {
       const looks = normLooksLoja(lj.looks);
