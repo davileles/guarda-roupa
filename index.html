@@ -1239,6 +1239,42 @@ function recortarFundo(fonte) {
   const fracFundo = 1 - nPeca / N;
   if (fracFundo < 0.08 || fracFundo > 0.92) return falhou(base);
 
+  // Trava contra vazamento 1: fundo tomou o miolo e sobrou peça acima e abaixo dele (cabeça e barra)
+  const cx0 = Math.round(W * 0.3), cx1 = Math.round(W * 0.7), cy0 = Math.round(H * 0.3), cy1 = Math.round(H * 0.7);
+  let nCentro = 0, nCentroFundo = 0, nAcima = 0, nAbaixo = 0;
+  for (let y = 0; y < H; y++) for (let x = cx0; x < cx1; x++) {
+    const p = y * W + x;
+    if (y < cy0) nAcima += peca[p];
+    else if (y >= cy1) nAbaixo += peca[p];
+    else { nCentro++; nCentroFundo += marca[p]; }
+  }
+  const minLado = nPeca * 0.02; // ignora ruído solto
+  if (nCentro && nCentroFundo / nCentro > 0.35 && nAcima > minLado && nAbaixo > minLado) return falhou(base);
+
+  // Trava contra vazamento 2: peça partida em pedaços empilhados (ex.: cabeça em cima, barra embaixo)
+  const rot = new Int32Array(N), comps = []; // por componente: [tamanho, yMin, yMax]
+  for (let s = 0; s < N; s++) {
+    if (!peca[s] || rot[s]) continue;
+    const id = comps.length + 1;
+    let a = 0, b = 0, tam = 0, yMin = H, yMax = 0;
+    rot[s] = id; fila[b++] = s;
+    while (a < b) {
+      const p = fila[a++], x = p % W, y = (p - x) / W;
+      tam++; if (y < yMin) yMin = y; if (y > yMax) yMax = y;
+      if (x > 0 && peca[p - 1] && !rot[p - 1]) { rot[p - 1] = id; fila[b++] = p - 1; }
+      if (x < W - 1 && peca[p + 1] && !rot[p + 1]) { rot[p + 1] = id; fila[b++] = p + 1; }
+      if (y > 0 && peca[p - W] && !rot[p - W]) { rot[p - W] = id; fila[b++] = p - W; }
+      if (y < H - 1 && peca[p + W] && !rot[p + W]) { rot[p + W] = id; fila[b++] = p + W; }
+    }
+    comps.push([tam, yMin, yMax]);
+  }
+  let maior = comps[0];
+  for (const c of comps) if (c[0] > maior[0]) maior = c;
+  if (maior[0] / nPeca < 0.6) {
+    // Só falha se um pedaço relevante (>= 3%) ficar todo acima ou abaixo do maior; par de tênis lado a lado passa
+    for (const c of comps) if (c !== maior && c[0] >= nPeca * 0.03 && (c[2] < maior[1] || c[1] > maior[2])) return falhou(base);
+  }
+
   // Alfa suavizado (caixa 3x3) e descontaminação da borda
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
