@@ -169,7 +169,7 @@ const REGRAS_COR = [
 ];
 // Primeira cor (pela posição no texto); "jeans" só vale se não houver outra cor.
 export function corDoTexto(texto) {
-  const t = semAcento(texto);
+  const t = semAcento(texto).replace(/_/g, ' '); // "MARINHO_ESCURO": \b não separa em "_"
   if (!t) return '';
   let melhor = '', pos = Infinity, jeans = false;
   for (const [re, fam] of REGRAS_COR) {
@@ -239,7 +239,7 @@ const REGRAS_CATEGORIA = [
   [/\bcamisas? polos?\b/, 'Camisetas e polos'],
   [/\bblus(a|as|ao|oes) (de |em )?(moletom|trico|malha|la|frio|tricot|fleece)\b/, 'Malhas e moletons'],
   [/\bcamisetas?\b|\bregatas?\b|\bpolos?\b|\bt-?shirts?\b|\bbaby ?looks?\b/, 'Camisetas e polos'],
-  [/\bsapatenis\b|\btenis\b|\bsapatos?\b|\bsandalias?\b|\bbotas?\b|\bchinelos?\b|\bmocassi[mn]s?\b|\bscarpins?\b|\brasteiras?\b|\bsapatilhas?\b|\btamancos?\b|\bmules?\b|\bpapetes?\b|\bcoturnos?\b|\bslides?\b|\bloafers?\b|\bslip[- ]?ons?\b|\balpargatas?\b|\bespadrilles?\b|\bbirkens?\b/, 'Calçados'],
+  [/\bsapatenis\b|\btenis\b|\bsapatos?\b|\bsandalias?\b|\bbotas?\b|\bchinelos?\b|\bmocassi[mn]s?\b|\bscarpins?\b|\brasteiras?\b|\brasteirinhas?\b|\bsapatilhas?\b|\btamancos?\b|\bmules?\b|\bpapetes?\b|\bcoturnos?\b|\bslides?\b|\bloafers?\b|\bslip[- ]?ons?\b|\balpargatas?\b|\bespadrilles?\b|\bbirkens?\b/, 'Calçados'],
   [/\bjaquetas?\b|\bjaquetinhas?\b|\bcasacos?\b|\bblazers?\b|\bsobretudos?\b|\bcoletes?\b|\bparkas?\b|\bcorta[- ]?ventos?\b|\btrench\b|\bbombers?\b|\bpuffers?\b|\bkimonos?\b|\bquimonos?\b|\bcapas? de chuva\b|\bjaquetao\b/, 'Jaquetas e casacos'],
   [/\bsueters?\b|\btricos?\b|\btricot\b|\bcardiga[n]?s?\b|\bmoleto[mn]s?\b|\bmoletinhos?\b|\bmalhas?\b|\bblusao\b|\bpull?overs?\b|\bhoodies?\b|\bcasaquetos?\b|\bfleece\b/, 'Malhas e moletons'],
   [/\bvestidos?\b|\bmacacao\b|\bmacacoes\b|\bmacaquinhos?\b|\bjardineiras?\b|\bchemise\b/, 'Vestidos e macacões'],
@@ -256,7 +256,8 @@ function categoriaDoTexto(t) {
   }
   return melhor;
 }
-const RE_INFANTIL_NOME = /\b(infantil|infantis|bebe|bebes|juvenil|menino|meninos|menina|meninas|kids|kid|recem[- ]nascidos?|toddler|mini me)\b|\bbaby\b(?! ?looks?)/;
+// "baby look"/"baby tee" são cortes adultos; "azul bebê", "rosa bebê"… são cores.
+const RE_INFANTIL_NOME = /\b(infantil|infantis|juvenil|menino|meninos|menina|meninas|kids|kid|recem[- ]nascidos?|toddler|mini me)\b|(?<!\b(azul|rosa|verde|amarelo|amarela|lilas|lavanda|roxo|roxa|cinza|branco|branca|menta|pessego|salmao|coral|bege|lima)[- ])\bbebes?\b|\bbaby\b(?! ?(looks?|tees?)\b)/;
 const RE_INFANTIL_CAT = /\b(infantil|infantis|bebe|bebes|juvenil|menino|meninos|menina|meninas|kids|kid|girls?|boys?|infant|toddler|crianca|criancas)\b|\bbaby\b(?! ?looks?)/;
 const RE_FORA_CAT = /\b(casa|decoracao|decor|cama|mesa|banho|beleza|perfumes?|perfumaria|maquiagem|make|cosmeticos?|brinquedos?|eletr\w*|celular(es)?|smartphones?|pet|pets|papelaria|livros?|utilidades|cozinha|home|games?|informatica|fragrancias?)\b/;
 const RE_FORA_NOME = /\b(almofadas?|toalhas?|lencol|lencois|travesseiros?|edredom|edredons|cobertores?|mantas? de sofa|jogo de cama|tapetes?|cortinas?|perfumes?|colonia|body splash|maquiagem|batom|esmalte|hidratante|shampoo|condicionador|sabonete|brinquedos?|pelucias?|celular|capinha|fone de ouvido|carregador|canecas?|copos?|garrafas?|velas?|livros?|cadernos?|estojos?|panos? de prato)\b/;
@@ -264,7 +265,11 @@ const RE_INTIMO = /\b(cuecas?|calcinhas?|sutias?|lingeries?|pijamas?|camisolas?|
 const RE_MASC = /\b(masculin\w*|homem|homens|men|mens|male)\b/;
 const RE_FEM = /\b(feminin\w*|mulher|mulheres|women|womens|female|ladies)\b/;
 const RE_UNI = /\b(unissex|unisex)\b/;
-const RE_FEM_PECA = /\b(vestidos?|saias?|croppeds?|scarpins?|macaquinhos?|rasteiras?|leggings?|batas?|bodys?|salto|saltos|blusinhas?|sapatilhas?|tamancos?)\b/;
+const RE_FEM_PECA = /\b(vestidos?|saias?|croppeds?|scarpins?|macaquinhos?|rasteiras?|rasteirinhas?|leggings?|batas?|bodys?|salto|saltos|blusinhas?|sapatilhas?|tamancos?)\b/;
+// Meias e soquetes adultos ficam em Acessórios mesmo sob "Moda íntima" na categoria do feed; meia-calça continua fora.
+const RE_MEIA = /\b(meias?|soquetes?)\b/;
+const RE_MEIA_CALCA = /\bmeias?[- ]calcas?\b/;
+const RE_INTIMO_GENERICO = /\b(moda intima|intimos?|intimas?|underwear)\b/g;
 const RE_FORA_ESTOQUE = /^(out of stock|outofstock|out_of_stock|0|no|n|false|nao|indisponivel|esgotado|sold out|discontinued)$/;
 
 function generoDe(fontes) {
@@ -354,7 +359,8 @@ export function normalizar(linha, lojaPadrao = '', diag = null) {
   if ((m = RE_FORA_NOME.exec(tNome))) return fora('fora_nome:' + m[0]);
   if ((m = RE_FORA_CAT.exec(tCat))) return fora('fora_cat:' + m[0]);
   if ((m = RE_INTIMO.exec(tNome))) return fora('intimo_nome:' + m[0]);
-  if ((m = RE_INTIMO.exec(tCat))) return fora('intimo_cat:' + m[0]);
+  const ehMeia = RE_MEIA.test(tNome) && !RE_MEIA_CALCA.test(tNome) && !RE_MEIA_CALCA.test(tCat);
+  if ((m = RE_INTIMO.exec(ehMeia ? tCat.replace(RE_INTIMO_GENERICO, ' ') : tCat))) return fora('intimo_cat:' + m[0]);
 
   if (/\bconjuntos?\b/.test(tNome)) return fora('conjunto'); // conjuntos de 2 peças não entram nos looks
   let categoria = categoriaDoTexto(tNome);
@@ -548,9 +554,10 @@ async function baixarLista() {
 }
 
 async function importarFeed(f, acum) {
-  const info = { loja: f.loja, feed: f.feed, linhas: 0, aceitos: 0 };
+  const info = { loja: f.loja, feed: f.feed, linhas: 0, aceitos: 0, fundidos: 0, descartes: {} };
   const diagLigado = process.env.CATALOGO_DIAGNOSTICO === '1';
   const diag = { motivo: '' }, motivos = new Map(), exemplos = new Map();
+  const grupos = Object.create(null);
   const fusao = { total: 0, corIndefinida: 0, imagemDiferente: 0, exemplos: [] };
   let amostras = 0;
   const resumo = o => ['product_name', 'merchant_category', 'category_name', 'Fashion:category', 'product_type', 'Fashion:suitable_for', 'colour', 'Fashion:size', 'stock_status', 'in_stock', 'is_for_sale', 'condition', 'search_price'].map(k => k + '=' + String(o[k] == null ? '-' : o[k]).replace(/\s+/g, ' ').slice(0, 80)).join(' | ');
@@ -573,10 +580,12 @@ async function importarFeed(f, acum) {
       info.linhas++;
       if (diagLigado && amostras < 3) { amostras++; log('diag', f.feed, 'amostra:', resumo(o)); }
       diag.motivo = '';
-      const p = normalizar(o, f.anunciante, diagLigado ? diag : null);
+      const p = normalizar(o, f.anunciante, diag);
       if (!p) {
+        const mot = diag.motivo || '?';
+        const i = mot.indexOf(':'), g = i < 0 ? mot : mot.slice(0, i);
+        grupos[g] = (grupos[g] || 0) + 1;
         if (diagLigado) {
-          const mot = diag.motivo || '?';
           motivos.set(mot, (motivos.get(mot) || 0) + 1);
           let ex = exemplos.get(mot);
           if (!ex) { ex = []; exemplos.set(mot, ex); }
@@ -585,10 +594,23 @@ async function importarFeed(f, acum) {
         return;
       }
       info.aceitos++;
+      // Mesma chave (loja, nome-base, cor) só funde com um produto que já tenha o mesmo id ou a mesma imagem
+      // (tamanhos do mesmo produto); senão vira produto separado sob a mesma chave.
       const chave = p.loja + '|' + nomeBase(p.nome) + '|' + p.cor;
-      const j = acum.mapa.get(chave);
+      const ja = acum.mapa.get(chave);
+      let j;
+      if (ja !== undefined) {
+        for (const k of typeof ja === 'number' ? [ja] : ja) {
+          const v = acum.vistos[k];
+          if (v[0].includes(p.id) || v[1].includes(p.imagem)) { j = k; break; }
+        }
+      }
       if (j !== undefined) {
         const q = acum.lista[j];
+        const v = acum.vistos[j];
+        if (!v[0].includes(p.id)) v[0].push(copia(p.id));
+        if (!v[1].includes(p.imagem)) v[1].push(copia(p.imagem));
+        info.fundidos++;
         if (diagLigado) {
           fusao.total++;
           if (p.cor === 'indefinida') fusao.corIndefinida++;
@@ -599,8 +621,12 @@ async function importarFeed(f, acum) {
         return;
       }
       if (acum.lista.length >= CFG.maxProdutos) { acum.limiteAtingido = true; return false; }
-      acum.mapa.set(chave, acum.lista.length);
+      const n = acum.lista.length;
+      if (ja === undefined) acum.mapa.set(chave, n);
+      else if (typeof ja === 'number') acum.mapa.set(chave, [ja, n]);
+      else ja.push(n);
       acum.lista.push(compactar(p));
+      acum.vistos.push([[p.id], [p.imagem]]); // já achatados por compactar
     });
     if (diagLigado) {
       log('diag', f.feed, 'colunas:', cab.join(','));
@@ -613,6 +639,7 @@ async function importarFeed(f, acum) {
   } catch (e) {
     info.erro = ctrl.signal.aborted ? 'tempo esgotado' : mascarar(e && e.message || 'falha').slice(0, 200);
   } finally { clearTimeout(t); }
+  for (const [g, n] of Object.entries(grupos).sort((a, b) => b[1] - a[1])) info.descartes[g] = n;
   return info;
 }
 
@@ -626,16 +653,19 @@ export async function atualizarAgora() {
     for (const l of linhas) registrarSegredosDaUrl(l['URL']);
     const { escolhidos, vencidos } = escolherFeeds(linhas);
     log('lista com', linhas.length, 'feeds;', escolhidos.length, 'escolhidos,', vencidos.length, 'vencidos');
-    const acum = { lista: [], mapa: new Map(), limiteAtingido: false };
+    // mapa: chave → índice ou lista de índices; vistos[i] = [ids, imagens] já vistos no produto i (só durante a importação).
+    const acum = { lista: [], mapa: new Map(), vistos: [], limiteAtingido: false };
     const feeds = vencidos.map(f => ({ loja: f.loja, feed: f.feed, linhas: 0, aceitos: 0, erro: 'vencido' }));
     for (const f of escolhidos) {
       if (acum.limiteAtingido) { feeds.push({ loja: f.loja, feed: f.feed, linhas: 0, aceitos: 0, erro: 'limite de produtos' }); continue; }
       const t0 = Date.now();
       const info = await importarFeed(f, acum);
       feeds.push(info);
-      log('feed', f.loja, '-', f.feed, ':', info.linhas, 'linhas,', info.aceitos, 'aceitos,', acum.lista.length, 'no total', info.erro ? '| erro: ' + info.erro : '', '|', (Date.now() - t0) + 'ms');
+      const topo = Object.entries(info.descartes).slice(0, 6).map(([g, n]) => g + '=' + n).join(', ');
+      log('feed', f.loja, '-', f.feed, ':', info.linhas, 'linhas,', info.aceitos, 'aceitos,', info.fundidos, 'fundidos,', acum.lista.length, 'no total', info.erro ? '| erro: ' + info.erro : '', '|', (Date.now() - t0) + 'ms', topo ? '| descartes: ' + topo : '');
     }
     acum.mapa = null;
+    acum.vistos = null;
     const comErro = feeds.filter(f => f.erro && f.erro !== 'vencido' && f.erro !== 'limite de produtos').length;
     if (!acum.lista.length) throw new Error('nenhum produto importado' + (comErro ? ' (' + comErro + ' feeds com erro)' : ''));
     if (comErro && !acum.limiteAtingido && acum.lista.length < atual.produtos.length * 0.5) throw new Error('importação incompleta (' + comErro + ' feeds com erro); catálogo anterior mantido');
