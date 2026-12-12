@@ -19,7 +19,7 @@ O mesmo `index.html` roda em dois lugares:
 
 Previsão do tempo (só no site): o navegador consulta direto a Open-Meteo (`geocoding-api.open-meteo.com` e `api.open-meteo.com`, sem chave). Dentro do Claude o clima é escolhido à mão.
 
-Documentos guardados: `profile`, `item_*` (com `preco` opcional), `look_*`, `uso_AAAA-MM-DD` (peças e looks usados no dia), `mala_*` e `lacunas`.
+Documentos guardados: `profile`, `item_*` (com `preco` opcional), `look_*`, `uso_AAAA-MM-DD` (peças e looks usados no dia), `mala_*`, `lacunas` e `retornos` (Gostei e Não gostei em looks e peças sugeridas, com motivo opcional; até 60).
 
 ## Estrutura
 
